@@ -24,7 +24,7 @@ Last assessed: 2026-06-11
 | 11 | Asset & Attack Surface Management | ✅ Complete | 100% |
 | 13 | Enterprise Dashboard | ✅ Complete | 100% |
 | 14 | MSSP Multi-Tenant Platform | ✅ Complete | 100% |
-| 15 | Enterprise Integrations | Not started | 10% |
+| 15 | Enterprise Integrations | ✅ Complete | 100% |
 | 16 | Security Hardening | Partial (baseline strong) | 55% |
 | 17 | Performance & Scale | Not started (infra) | 15% |
 | 18 | Compliance & Governance | Partial | 30% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~81%** (weighted average of application-side scope).
+**Overall project completion: ~84%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -189,10 +189,16 @@ ingestion enforcement (events/day 429), billing plan/details, and per-day usage
 metering (`tenant_usage`) — all via `Modules\MSSP\TenantManager` + `/api/v1/mssp`.
 Migration `0008`, tests `tests/Task14MsspTest.php` (3), docs `docs/MSSP.md`.
 
-### Task 15 — Enterprise Integrations — 10%
-Present: TI vendor integrations only.
-Remaining: AWS/Azure/GCP/M365/Defender/CrowdStrike/Okta/Duo/Cisco/Palo Alto/
-Fortinet/Check Point connectors; unified ingestion framework.
+### Task 15 — Enterprise Integrations — ✅ 100% Complete
+Baseline: TI vendor integrations only.
+Delivered: a unified ingestion framework (`Modules\Integrations\Normalizer`)
+with pure, tested parsers for AWS CloudTrail, Azure sign-in, GCP audit, M365,
+Defender, CrowdStrike, Okta, Duo, Palo Alto, Fortinet, Check Point, and Cisco
+ASA — each mapped to the ECS-lite schema and fed through detection/correlation/
+UEBA/hunting. `POST /api/v1/integrations/ingest` + catalog endpoint; quota/
+usage-aware. Live API polling is connection-config-dependent (point a shipper at
+the endpoint). Tests `tests/Task15IntegrationsTest.php` (6), docs
+`docs/INTEGRATIONS.md`. No DB migration.
 
 ### Task 16 — Security Hardening — 55%
 Present: CSP/HSTS/XFO/Referrer-Policy, secure cookies, CSRF double-submit,

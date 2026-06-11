@@ -5,6 +5,22 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 15 (Enterprise Integrations)
+
+#### Added
+- `Modules\Integrations\Normalizer` — unified ingestion framework with pure
+  parsers for AWS CloudTrail, Azure sign-in, GCP audit, M365, Defender,
+  CrowdStrike, Okta, Duo, Palo Alto, Fortinet, Check Point, and Cisco ASA →
+  ECS-lite events (raw preserved).
+- `api/v1/integrations.php` + routes: `ingest` (API-key, quota/usage-aware,
+  feeds detection + data lake) and `catalog`.
+- `tests/Task15IntegrationsTest.php` (6), `docs/INTEGRATIONS.md`.
+
+#### Compatibility
+- No DB migration (reuses the events schema; source tagged
+  `integration:<vendor>`). No route/column removed. Live vendor-API polling is
+  connection-config-dependent — point a shipper at the ingest endpoint.
+
 ### 2026-06-11 — Task 14 (MSSP Multi-Tenant Platform)
 
 #### Added

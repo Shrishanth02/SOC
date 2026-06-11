@@ -71,6 +71,10 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/events',                'api/v1/events.php');
     $r->post('/events/batch',          'api/v1/events.php?action=batch');
 
+    // Enterprise integrations — unified ingestion framework (Task 15)
+    $r->post('/integrations/ingest',   'api/v1/integrations.php?action=ingest');
+    $r->get('/integrations/catalog',   'api/v1/integrations.php?action=catalog');
+
     // Agent
     $r->post('/agent/heartbeat',       'api/v1/agent.php?action=heartbeat');
     $r->post('/agent/telemetry',       'api/v1/agent.php?action=telemetry');

@@ -132,6 +132,8 @@ Default seeded admin: `admin@spectranox.local` / displayed once on seed.
 | Auth | JWT signing-key rotation (kid-based, env fallback) | ✓ |
 | ASM | Vulnerability inventory, exposure scoring, attack-surface graph | ✓ |
 | ASM | Nmap / Shodan / Censys connectors, external surface monitoring | ✓ |
+| Integrations | Unified ingestion: AWS/Azure/GCP/M365/Defender/CrowdStrike/Okta/Duo/Palo Alto/Fortinet/Check Point/Cisco | ✓ |
+| MSSP | Per-tenant branding, quotas + enforcement, billing, usage metering | ✓ |
 | Multi-tenant | Server-side scope enforcement, per-tenant data + settings | ✓ |
 | Audit | Append-only signed audit log of every privileged action | ✓ |
 | Compliance | Exports for SOC2/ISO/GDPR/HIPAA/PCI evidence | ✓ |

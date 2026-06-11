@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 15 — Enterprise Integrations** (starting). Tasks 1–11, 13, 14 complete
+**Task 16 — Security Hardening** (starting). Tasks 1–11, 13–15 complete
 (app-side). (Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 15 — Enterprise Integrations (100%).** Unified ingestion framework
+  (`Modules\Integrations\Normalizer`) with parsers for AWS/Azure/GCP/M365/
+  Defender/CrowdStrike/Okta/Duo/Palo Alto/Fortinet/Check Point/Cisco ASA →
+  ECS-lite; `/api/v1/integrations/ingest` + catalog. Tests
+  `tests/Task15IntegrationsTest.php` (6), docs `docs/INTEGRATIONS.md`. No migration.
 - **Task 14 — MSSP Multi-Tenant Platform (100%).** Per-tenant branding (live in
   layout), quotas (pure check + ingestion enforcement), billing, and per-day
   usage metering (`tenant_usage`) via `Modules\MSSP\TenantManager` +
@@ -140,6 +145,12 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 15 files
+Added: `modules/Integrations/Normalizer.php`, `api/v1/integrations.php`,
+`tests/Task15IntegrationsTest.php`, `docs/INTEGRATIONS.md`.
+Modified: `config/routes.php` (integrations ingest/catalog). No DB migration
+(reuses the events schema; source tagged `integration:<vendor>`).
 
 ## Task 14 files
 Added: `modules/MSSP/TenantManager.php`, `api/v1/mssp.php`,
@@ -277,6 +288,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 15 (Enterprise Integrations): AWS/Azure/GCP/M365/Defender/CrowdStrike/
-   Okta/Duo/Cisco/Palo Alto/Fortinet/Check Point connectors via a unified
-   ingestion framework that normalizes to the ECS-lite events schema.
+1. Task 16 (Security Hardening): SSRF protection, secret detection, dependency
+   scanning, supply-chain controls, and an OWASP Top 10 attestation on top of
+   the existing CSP/HSTS/CSRF/prepared-statements baseline.
