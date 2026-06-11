@@ -5,6 +5,28 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 5 (OpenSearch Security Data Lake) — Requires VPS/Container Infrastructure
+
+#### Added
+- `core/OpenSearch.php` — optional curl client (index/bulk/search), disabled
+  unless `SEARCH_DRIVER=opensearch`; never throws (MySQL fallback).
+- `Modules\Search\SearchService` — unified search facade with write-through
+  indexing, a pure query-DSL builder, and a MySQL fallback (identical shape).
+- `api/v1/search.php` + routes; `/datalake` UI (backend status + event search).
+- `deploy/opensearch/` — hot/warm/cold ISM policy, compressed index template,
+  provisioning README.
+- docker-compose `datalake` profile (OpenSearch + Dashboards).
+- `tests/Task5SearchTest.php` (4) and `docs/DATA-LAKE.md`.
+
+#### Changed
+- `api/v1/events.php` — write-through index each event to the data lake when
+  enabled (guarded, non-fatal; MySQL write is unchanged and always happens).
+- `.env.example` — `SEARCH_DRIVER` + `OPENSEARCH_*` (default `mysql`).
+
+#### Compatibility
+- No DB migration; no API/route removed. Default `SEARCH_DRIVER=mysql` means
+  zero behavior change until an operator opts in. MySQL remains source of truth.
+
 ### 2026-06-11 — Task 4 (UEBA 2.0)
 
 #### Added

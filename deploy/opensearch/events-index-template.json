@@ -1,0 +1,47 @@
+{
+  "index_patterns": ["spectranox-events*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 3,
+      "number_of_replicas": 1,
+      "codec": "best_compression",
+      "refresh_interval": "5s",
+      "index.lifecycle.name": "spectranox-events-ilm",
+      "index.lifecycle.rollover_alias": "spectranox-events"
+    },
+    "mappings": {
+      "dynamic": "true",
+      "properties": {
+        "tenant_id":        { "type": "keyword" },
+        "asset_id":         { "type": "keyword" },
+        "occurred_at":      { "type": "date" },
+        "received_at":      { "type": "date" },
+        "source":           { "type": "keyword" },
+        "category":         { "type": "keyword" },
+        "action":           { "type": "keyword" },
+        "outcome":          { "type": "keyword" },
+        "severity":         { "type": "keyword" },
+        "src_ip":           { "type": "ip" },
+        "src_port":         { "type": "integer" },
+        "dst_ip":           { "type": "ip" },
+        "dst_port":         { "type": "integer" },
+        "user_name":        { "type": "keyword", "fields": { "text": { "type": "text" } } },
+        "host_name":        { "type": "keyword", "fields": { "text": { "type": "text" } } },
+        "process_name":     { "type": "keyword" },
+        "process_pid":      { "type": "integer" },
+        "parent_process":   { "type": "keyword" },
+        "command_line":     { "type": "text" },
+        "file_path":        { "type": "keyword" },
+        "file_hash_sha256": { "type": "keyword" },
+        "http_method":      { "type": "keyword" },
+        "http_url":         { "type": "text" },
+        "http_status":      { "type": "short" },
+        "user_agent":       { "type": "text" },
+        "message":          { "type": "text" },
+        "mitre_tactic":     { "type": "keyword" },
+        "mitre_technique":  { "type": "keyword" }
+      }
+    }
+  },
+  "priority": 200
+}

@@ -15,7 +15,7 @@ Last assessed: 2026-06-11
 | 2 | Detection Engine 2.0 | ✅ Complete | 100% |
 | 3 | Correlation Engine 2.0 | ✅ Complete | 100% |
 | 4 | UEBA 2.0 | ✅ Complete | 100% |
-| 5 | OpenSearch Security Data Lake | Not started (infra) | 10% |
+| 5 | OpenSearch Security Data Lake | ✅ App-side complete (infra) | 100%* |
 | 6 | Endpoint Agent 2.0 | Partial | 25% |
 | 7 | Threat Intelligence Platform | Partial | 40% |
 | 8 | Threat Hunting Platform | Partial | 40% |
@@ -32,7 +32,8 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~52%** (weighted average of application-side scope).
+**Overall project completion: ~56%** (weighted average of application-side scope).
+`*` = application side complete; runtime **Requires VPS/Container Infrastructure**.
 
 ---
 
@@ -98,11 +99,16 @@ analysis with DBSCAN outlier flagging (`PeerGroup` + `ueba_peer_groups`);
 service-account classification; `/ueba` UI + API; hourly worker job. Migration
 `0004`, tests `tests/Task4UebaTest.php` (5), docs `docs/UEBA.md`.
 
-### Task 5 — OpenSearch Security Data Lake — 10% (Requires VPS/Container Infrastructure)
-Present: ECS-lite events schema in MySQL; README documents a `Modules\Search`
-adapter seam.
-Remaining: OpenSearch client adapter, ILM/hot-warm-cold policies, retention,
-distributed search API. **Requires VPS/Container Infrastructure.**
+### Task 5 — OpenSearch Security Data Lake — ✅ App-side complete (Requires VPS/Container Infrastructure)
+Delivered (application side): OpenSearch curl client (`core/OpenSearch.php`),
+unified `Modules\Search\SearchService` facade with write-through indexing and a
+MySQL fallback (identical I/O shape), pure query-DSL builder, ingestion
+write-through hook, `/api/v1/search` + `/datalake` UI, hot/warm/cold ISM policy
++ compressed index template (`deploy/opensearch/*`), docker-compose `datalake`
+profile (OpenSearch + Dashboards), env switches. Tests `tests/Task5SearchTest.php`
+(4), docs `docs/DATA-LAKE.md`.
+Runtime OpenSearch cluster is **Requires VPS/Container Infrastructure**; MySQL
+remains the source of truth and the default backend.
 
 ### Task 6 — Endpoint Agent 2.0 — 25%
 Present: cross-platform Python agent, command queue (isolate/kill/quarantine/…).

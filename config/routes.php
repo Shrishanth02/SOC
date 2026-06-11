@@ -40,6 +40,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/hunt',                   'views/hunt.php');
     $r->get('/correlation',            'views/correlation.php');
     $r->get('/ueba',                   'views/ueba.php');
+    $r->get('/datalake',               'views/datalake.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
@@ -122,6 +123,11 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->post('/hunt',                  'api/v1/hunt.php');
     $r->get('/hunt/stream',            'api/v1/hunt.php?action=stream');
+
+    // Security Data Lake / search (Task 5)
+    $r->get('/search',                 'api/v1/search.php?action=query');
+    $r->post('/search',                'api/v1/search.php?action=query');
+    $r->get('/search/status',          'api/v1/search.php?action=status');
 
     // UEBA 2.0 (Task 4)
     $r->get('/ueba/entities',          'api/v1/ueba.php?action=entities');

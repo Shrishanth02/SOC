@@ -9,12 +9,16 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 5 — OpenSearch Security Data Lake** (starting). Tasks 1–4 are 100%
-complete. Task 5 is infrastructure-dependent — the application-side adapter,
-index/ILM config, retention, and search API will be built and the runtime
-dependency marked **Requires VPS/Container Infrastructure**.
+**Task 6 — Endpoint Agent 2.0** (starting). Tasks 1–5 application-side complete.
 
 ## Completed tasks
+- **Task 5 — OpenSearch Security Data Lake (app-side 100%, Requires
+  VPS/Container Infrastructure).** `core/OpenSearch.php` client, unified
+  `Modules\Search\SearchService` facade + MySQL fallback, ingestion
+  write-through, `/api/v1/search` + `/datalake` UI, hot/warm/cold ISM policy +
+  index template (`deploy/opensearch/`), docker-compose `datalake` profile.
+  Migration: none (no relational schema change). Tests
+  `tests/Task5SearchTest.php` (4), docs `docs/DATA-LAKE.md`.
 - **Task 4 — UEBA 2.0 (100%).** Pure-PHP Isolation Forest / DBSCAN / EWMA
   models, `BehaviorScorer` adaptive risk, `AccountTakeover` + `InsiderThreat`
   detectors, `PeerGroup` DBSCAN outliers, `/ueba` UI + API, hourly worker job.
@@ -94,6 +98,16 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 5 files
+Added: `core/OpenSearch.php`, `modules/Search/SearchService.php`,
+`api/v1/search.php`, `views/datalake.php`, `deploy/opensearch/*`
+(index template, ILM policy, README), `tests/Task5SearchTest.php`,
+`docs/DATA-LAKE.md`.
+Modified: `api/v1/events.php` (write-through index hook, guarded),
+`config/routes.php`, `views/layouts/app.php` (Data Lake nav),
+`docker-compose.yml` (`datalake` profile: opensearch + dashboards),
+`.env.example` (SEARCH_DRIVER + OPENSEARCH_*). No DB migration.
+
 ## Task 4 files
 Added: `modules/UEBA/ML/{IsolationForest,DBSCAN,TimeSeries}.php`,
 `modules/UEBA/{BehaviorScorer,AccountTakeover,InsiderThreat,PeerGroup}.php`,
@@ -155,9 +169,9 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 5 (OpenSearch Security Data Lake): build the application-side search
-   adapter (`Modules\Search`), index templates + ILM (hot/warm/cold) config,
-   retention policies, and a distributed-search API/UI seam. MySQL stays the
-   source of truth; OpenSearch is an optional event/log store. Mark the runtime
-   as **Requires VPS/Container Infrastructure**; keep a MySQL fallback so the
-   app runs without OpenSearch.
+1. Task 6 (Endpoint Agent 2.0): extend the Python agent + server-side
+   collectors/parsers for Windows (ETW/Sysmon/registry/service/driver/
+   PowerShell/WMI) and Linux (auditd/eBPF, privilege-escalation detection),
+   with real-time telemetry + remote response. Host-level collectors (ETW/eBPF)
+   are **Requires host deployment**; build the agent capability + ingestion
+   normalization + server config now.

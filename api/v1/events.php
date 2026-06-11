@@ -51,6 +51,9 @@ foreach ($events as $idx => $ev) {
         }
         $eid = DB::insert('events', $row);
         $row['id'] = $eid;
+        // Write-through to the OpenSearch data lake when enabled (Task 5).
+        // No-op + non-fatal when SEARCH_DRIVER != opensearch.
+        \Spectranox\Modules\Search\SearchService::indexEvent($row);
         $alerts = $engine->processEvent($row);
         $generated += count(array_filter($alerts));
         $accepted++;

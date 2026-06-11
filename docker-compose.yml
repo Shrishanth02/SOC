@@ -35,6 +35,34 @@ services:
     volumes:
       - storage:/var/www/html/storage
 
+  # ---- Security Data Lake (Task 5) — optional; Requires VPS/Container Infra ----
+  # Start with:  docker compose --profile datalake up -d
+  opensearch:
+    image: opensearchproject/opensearch:2.13.0
+    profiles: ["datalake"]
+    environment:
+      discovery.type: single-node
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms1g -Xmx1g"
+      OPENSEARCH_INITIAL_ADMIN_PASSWORD: "Spectranox#DataLake1"
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      nofile: { soft: 65536, hard: 65536 }
+    volumes:
+      - osdata:/usr/share/opensearch/data
+    ports:
+      - "9200:9200"
+
+  opensearch-dashboards:
+    image: opensearchproject/opensearch-dashboards:2.13.0
+    profiles: ["datalake"]
+    depends_on: [opensearch]
+    environment:
+      OPENSEARCH_HOSTS: '["https://opensearch:9200"]'
+    ports:
+      - "5601:5601"
+
 volumes:
   dbdata:
   storage:
+  osdata:
