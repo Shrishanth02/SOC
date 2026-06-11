@@ -5,6 +5,23 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 17 (Performance & Scale) — Redis/Kafka Require VPS/Container Infrastructure
+
+#### Added
+- `migrations/0009_task17_queue.sql` — `job_queue` (DB queue driver). Additive.
+- `core/Queue.php` — driver-agnostic event queue: MySQL `job_queue` (atomic
+  worker-cluster claim), Redis Streams + Kafka drivers (auto-fallback to db),
+  exponential-backoff retries, dead-letter, and stale-claim recovery.
+- `cli/queue_worker.php` — horizontal-scale cluster consumer (db or redis).
+- docker-compose `scale` profile (Redis + scalable `queue-worker` replicas);
+  `.env.example` `QUEUE_*`.
+- `tests/Task17QueueTest.php` (3), `docs/PERFORMANCE-SCALE.md` (50M+/day guide).
+
+#### Compatibility
+- Additive migration; existing cron worker unchanged. Default `QUEUE_DRIVER=db`
+  works anywhere; redis/kafka brokers Require VPS/Container Infrastructure and
+  fall back to db when absent.
+
 ### 2026-06-11 — Task 16 (Security Hardening)
 
 #### Added

@@ -26,13 +26,13 @@ Last assessed: 2026-06-11
 | 14 | MSSP Multi-Tenant Platform | ✅ Complete | 100% |
 | 15 | Enterprise Integrations | ✅ Complete | 100% |
 | 16 | Security Hardening | ✅ Complete | 100% |
-| 17 | Performance & Scale | Not started (infra) | 15% |
+| 17 | Performance & Scale | ✅ App-side complete (infra) | 100%* |
 | 18 | Compliance & Governance | Partial | 30% |
 | 19 | Documentation & README Modernization | Partial | 40% |
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~87%** (weighted average of application-side scope).
+**Overall project completion: ~90%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -210,10 +210,17 @@ supply-chain reporting (zero third-party Composer deps), and an OWASP Top 10
 attestation (`docs/SECURITY-HARDENING.md`). Tests `tests/Task16HardeningTest.php`
 (4). No DB migration.
 
-### Task 17 — Performance & Scale — 15% (Requires VPS/Container Infrastructure)
-Present: single cron worker dispatch loop.
-Remaining: event queue (Kafka / Redis Streams), worker clusters, distributed
-processing, horizontal scaling. **Requires VPS/Container Infrastructure.**
+### Task 17 — Performance & Scale — ✅ App-side complete (Requires VPS/Container Infrastructure)
+Baseline: single cron worker dispatch loop.
+Delivered: a driver-agnostic event queue (`core/Queue.php`) with a MySQL
+`job_queue` driver (atomic claim → multi-worker cluster, no extra infra), Redis
+Streams + Kafka drivers with automatic fallback, exponential-backoff retries +
+dead-letter + stale-claim recovery, and a `cli/queue_worker.php` cluster
+consumer. docker-compose `scale` profile (Redis + scalable worker replicas),
+env switches, and a 50M+/day scaling guide. Migration `0009`, tests
+`tests/Task17QueueTest.php` (3), docs `docs/PERFORMANCE-SCALE.md`.
+Runtime Redis/Kafka brokers + multi-node clusters **Require VPS/Container
+Infrastructure**; the `db` driver runs anywhere.
 
 ### Task 18 — Compliance & Governance — 30%
 Present: compliance view, report generator, signed audit chain.

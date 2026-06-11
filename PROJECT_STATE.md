@@ -9,10 +9,16 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 17 — Performance & Scale** (starting). Tasks 1–11, 13–16 complete
-(app-side). (Roadmap has no Task 12.)
+**Task 18 — Compliance & Governance** (starting). Tasks 1–11, 13–17 complete
+(app-side). (Roadmap has no Task 12.) Task 19 (docs) is the final task.
 
 ## Completed tasks
+- **Task 17 — Performance & Scale (app-side 100%; Redis/Kafka Require
+  VPS/Container Infrastructure).** Driver-agnostic queue (`core/Queue.php`) with
+  MySQL `job_queue` (atomic-claim worker cluster), Redis Streams + Kafka drivers
+  with fallback, backoff/dead-letter/stale-claim recovery, `cli/queue_worker.php`,
+  docker-compose `scale` profile. Migration `0009`, tests
+  `tests/Task17QueueTest.php` (3), docs `docs/PERFORMANCE-SCALE.md`.
 - **Task 16 — Security Hardening (100%).** SSRF protection (`core/Ssrf.php` on
   feed fetch + webhooks), secret detection (`core/SecretScanner.php` +
   `cli/security_scan.php`), dependency/extension audit, supply-chain reporting,
@@ -150,6 +156,13 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 17 files
+Added: `core/Queue.php`, `cli/queue_worker.php`,
+`migrations/0009_task17_queue.sql`, `tests/Task17QueueTest.php`,
+`docs/PERFORMANCE-SCALE.md`.
+Modified: `docker-compose.yml` (`scale` profile: redis + queue-worker),
+`.env.example` (QUEUE_*). Migration `0009`: `job_queue`.
 
 ## Task 16 files
 Added: `core/Ssrf.php`, `core/SecretScanner.php`, `cli/security_scan.php`,
@@ -299,7 +312,8 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 17 (Performance & Scale): event-queue architecture (Kafka / Redis
-   Streams), worker clusters, distributed processing, horizontal scaling —
-   application-side queue abstraction + worker-claim model; runtime brokers
-   **Require VPS/Container Infrastructure**.
+1. Task 18 (Compliance & Governance): ISO 27001 / SOC2 / PCI DSS / HIPAA / NIST
+   CSF control mappings + a compliance reporting engine on top of the existing
+   audit chain, evidence store, and report generator.
+2. Task 19 (Documentation & README Modernization): final pass — README sections
+   1–24, guides, and per-feature examples reflecting all delivered tasks.

@@ -62,7 +62,35 @@ services:
     ports:
       - "5601:5601"
 
+  # ---- Event queue for horizontal scale (Task 17) — Requires VPS/Container Infra ----
+  # Start with:  docker compose --profile scale up -d
+  redis:
+    image: redis:7-alpine
+    profiles: ["scale"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "6379:6379"
+
+  # A queue-worker replica set forms the worker cluster. Scale with:
+  #   docker compose --profile scale up -d --scale queue-worker=4
+  queue-worker:
+    build: .
+    profiles: ["scale"]
+    depends_on: [db]
+    command: ["sh", "-c", "while true; do php cli/queue_worker.php default 55; sleep 1; done"]
+    environment:
+      DB_HOST: db
+      DB_NAME: spectranox
+      DB_USER: spectranox
+      DB_PASSWORD: spectranoxpw
+      QUEUE_DRIVER: db        # set to "redis" with REDIS_HOST=redis for Streams
+    volumes:
+      - storage:/var/www/html/storage
+
 volumes:
   dbdata:
   storage:
   osdata:
+  redisdata:
