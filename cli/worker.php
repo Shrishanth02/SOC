@@ -18,6 +18,8 @@ use Spectranox\Core\{DB, Logger, RateLimit};
 use Spectranox\Modules\Detection\Correlation;
 use Spectranox\Modules\Detection\PerformanceScorer;
 use Spectranox\Modules\UEBA\Baseline;
+use Spectranox\Modules\UEBA\BehaviorScorer;
+use Spectranox\Modules\UEBA\PeerGroup;
 use Spectranox\Modules\Intel\FeedRunner;
 use Spectranox\Modules\Playbooks\Engine as PlaybookEngine;
 use Spectranox\Modules\Assets\Manager as Assets;
@@ -78,6 +80,11 @@ try {
     // ─── Hourly: UEBA + intel (at minute 5 only) ───
     if ($minute === 5 && !expired($deadline)) {
         $stats['ueba_baselines'] = Baseline::rebuildAllTenants();
+    }
+    // UEBA 2.0: behavioral risk scoring + peer-group analysis (minute 25).
+    if ($minute === 25 && !expired($deadline)) {
+        try { $stats['ueba_scored'] = BehaviorScorer::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_score_failed', ['err' => $e->getMessage()]); }
+        try { $stats['ueba_peer_groups'] = PeerGroup::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_peer_failed', ['err' => $e->getMessage()]); }
     }
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();

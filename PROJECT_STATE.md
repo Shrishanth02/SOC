@@ -9,9 +9,16 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 4 — UEBA 2.0** (starting). Tasks 1–3 are 100% complete.
+**Task 5 — OpenSearch Security Data Lake** (starting). Tasks 1–4 are 100%
+complete. Task 5 is infrastructure-dependent — the application-side adapter,
+index/ILM config, retention, and search API will be built and the runtime
+dependency marked **Requires VPS/Container Infrastructure**.
 
 ## Completed tasks
+- **Task 4 — UEBA 2.0 (100%).** Pure-PHP Isolation Forest / DBSCAN / EWMA
+  models, `BehaviorScorer` adaptive risk, `AccountTakeover` + `InsiderThreat`
+  detectors, `PeerGroup` DBSCAN outliers, `/ueba` UI + API, hourly worker job.
+  Migration `0004`, tests `tests/Task4UebaTest.php` (5), docs `docs/UEBA.md`.
 - **Task 3 — Correlation Engine 2.0 (100%).** Kill-chain/ATT&CK-chain attack
   stories (`KillChain`), entity relationship graph (`EntityGraph`), campaign
   detection (`CampaignDetector`), threat-actor tracking (`ThreatActorTracker`),
@@ -87,6 +94,16 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 4 files
+Added: `modules/UEBA/ML/{IsolationForest,DBSCAN,TimeSeries}.php`,
+`modules/UEBA/{BehaviorScorer,AccountTakeover,InsiderThreat,PeerGroup}.php`,
+`api/v1/ueba.php`, `views/ueba.php`, `migrations/0004_*.sql`,
+`tests/Task4UebaTest.php`, `docs/UEBA.md`.
+Modified: `cli/worker.php` (hourly UEBA scoring minute 25),
+`config/routes.php`, `views/layouts/app.php` (UEBA Risk nav).
+Migration `0004`: `ueba_entity_scores`, `ueba_peer_groups`; additive
+`ueba_baselines.ewma_value`/`ewma_var`.
+
 ## Task 3 files
 Added: `modules/Detection/{KillChain,EntityGraph,CampaignDetector,
 ThreatActorTracker}.php`, `api/v1/correlation.php`, `views/correlation.php`,
@@ -138,7 +155,9 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 4 (UEBA 2.0): advanced behavioral analytics — Isolation Forest, DBSCAN,
-   time-series anomaly detection, peer-group analysis, account-takeover and
-   insider-threat detectors, adaptive scoring. Build on existing
-   `Modules\UEBA\{Baseline,Anomaly}` without breaking current z-score scoring.
+1. Task 5 (OpenSearch Security Data Lake): build the application-side search
+   adapter (`Modules\Search`), index templates + ILM (hot/warm/cold) config,
+   retention policies, and a distributed-search API/UI seam. MySQL stays the
+   source of truth; OpenSearch is an optional event/log store. Mark the runtime
+   as **Requires VPS/Container Infrastructure**; keep a MySQL fallback so the
+   app runs without OpenSearch.

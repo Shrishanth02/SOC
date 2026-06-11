@@ -14,7 +14,7 @@ Last assessed: 2026-06-11
 | 1 | Enterprise Authentication & Session Security | ✅ Complete | 100% |
 | 2 | Detection Engine 2.0 | ✅ Complete | 100% |
 | 3 | Correlation Engine 2.0 | ✅ Complete | 100% |
-| 4 | UEBA 2.0 | Partial | 30% |
+| 4 | UEBA 2.0 | ✅ Complete | 100% |
 | 5 | OpenSearch Security Data Lake | Not started (infra) | 10% |
 | 6 | Endpoint Agent 2.0 | Partial | 25% |
 | 7 | Threat Intelligence Platform | Partial | 40% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~48%** (weighted average of application-side scope).
+**Overall project completion: ~52%** (weighted average of application-side scope).
 
 ---
 
@@ -88,10 +88,15 @@ tracking with sightings (`ThreatActorTracker` + `threat_actors`/
 pivot), correlation API, worker integration. Migration `0003`, tests in
 `tests/Task3CorrelationTest.php`, docs `docs/CORRELATION-ENGINE.md`.
 
-### Task 4 — UEBA 2.0 — 30%
-Present: rolling mean/stddev baselines per entity+feature, z-score anomaly.
-Remaining: Isolation Forest, DBSCAN, time-series anomaly, peer-group analysis,
-account-takeover + insider-threat detectors, adaptive scoring.
+### Task 4 — UEBA 2.0 — ✅ 100% Complete
+Baseline: rolling mean/stddev baselines + z-score anomaly.
+Delivered: pure-PHP Isolation Forest, DBSCAN, and EWMA time-series models
+(`modules/UEBA/ML`); behavioral scoring orchestrator with adaptive per-entity
+risk (`BehaviorScorer` + `ueba_entity_scores`); account-takeover
+(`AccountTakeover`) and insider-threat (`InsiderThreat`) detectors; peer-group
+analysis with DBSCAN outlier flagging (`PeerGroup` + `ueba_peer_groups`);
+service-account classification; `/ueba` UI + API; hourly worker job. Migration
+`0004`, tests `tests/Task4UebaTest.php` (5), docs `docs/UEBA.md`.
 
 ### Task 5 — OpenSearch Security Data Lake — 10% (Requires VPS/Container Infrastructure)
 Present: ECS-lite events schema in MySQL; README documents a `Modules\Search`

@@ -5,6 +5,29 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 4 (UEBA 2.0)
+
+#### Added
+- `migrations/0004_task4_ueba.sql` — `ueba_entity_scores`, `ueba_peer_groups`;
+  additive `ueba_baselines.ewma_value`/`ewma_var`. Additive.
+- `Modules\UEBA\ML\{IsolationForest,DBSCAN,TimeSeries}` — pure-PHP ML models
+  (multivariate outliers, density clustering, adaptive EWMA spikes).
+- `Modules\UEBA\BehaviorScorer` — population Isolation Forest + adaptive
+  per-entity risk scoring with service-account classification.
+- `Modules\UEBA\AccountTakeover` and `InsiderThreat` sub-scorers.
+- `Modules\UEBA\PeerGroup` — role-based peer baselines + DBSCAN outlier flags.
+- `api/v1/ueba.php` + routes (entities, entity, peer-groups, recompute) and the
+  `/ueba` UI (risk leaderboard + peer outliers).
+- `tests/Task4UebaTest.php` (5) and `docs/UEBA.md`.
+
+#### Changed
+- `cli/worker.php` — hourly UEBA scoring + peer-group analysis (minute 25),
+  guarded.
+
+#### Compatibility / rollback
+- Additive migration; the legacy z-score anomaly path is unchanged. Rollback:
+  drop migration `0004` objects — the scoring modules no-op gracefully.
+
 ### 2026-06-11 — Task 3 (Correlation Engine 2.0)
 
 #### Added

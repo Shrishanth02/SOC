@@ -39,6 +39,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/cases/{id}',             'views/cases/show.php');
     $r->get('/hunt',                   'views/hunt.php');
     $r->get('/correlation',            'views/correlation.php');
+    $r->get('/ueba',                   'views/ueba.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
@@ -121,6 +122,12 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->post('/hunt',                  'api/v1/hunt.php');
     $r->get('/hunt/stream',            'api/v1/hunt.php?action=stream');
+
+    // UEBA 2.0 (Task 4)
+    $r->get('/ueba/entities',          'api/v1/ueba.php?action=entities');
+    $r->get('/ueba/entity',            'api/v1/ueba.php?action=entity');
+    $r->get('/ueba/peer-groups',       'api/v1/ueba.php?action=peer_groups');
+    $r->post('/ueba/recompute',        'api/v1/ueba.php?action=recompute');
 
     // Correlation Engine 2.0 (Task 3)
     $r->get('/correlation/chains',         'api/v1/correlation.php?action=chains');
