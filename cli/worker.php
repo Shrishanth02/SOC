@@ -16,6 +16,7 @@ require BASE_PATH . '/config/bootstrap.php';
 
 use Spectranox\Core\{DB, Logger, RateLimit};
 use Spectranox\Modules\Detection\Correlation;
+use Spectranox\Modules\Detection\PerformanceScorer;
 use Spectranox\Modules\UEBA\Baseline;
 use Spectranox\Modules\Intel\FeedRunner;
 use Spectranox\Modules\Playbooks\Engine as PlaybookEngine;
@@ -80,6 +81,12 @@ try {
     }
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();
+    }
+
+    // ─── Hourly: detection rule performance scoring (minute 15) ───
+    if ($minute === 15 && !expired($deadline)) {
+        try { $stats['perf_scored'] = PerformanceScorer::recomputeAll(); }
+        catch (\Throwable $e) { Logger::warn('perf_recompute_failed', ['err' => $e->getMessage()]); }
     }
 
     // ─── Daily 02:10 retention — in batches so we don't hit timeout ───

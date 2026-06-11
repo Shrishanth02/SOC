@@ -5,6 +5,42 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 2 (Detection Engine 2.0)
+
+#### Added
+- `migrations/0002_task2_detection_engine.sql` — `detection_versions`,
+  `detection_simulations`, `detection_tests`; additive `detections` columns
+  (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
+  `test_status`). Fully backward compatible.
+- `Modules\Detection\RuleTester` — regression testing framework with stored
+  test cases and expected outcomes; `runAll` updates rule `test_status`.
+- `Modules\Detection\PerformanceScorer` — per-rule health score (fidelity +
+  productivity − eval-cost penalty); hourly worker recompute (minute 15).
+- `Modules\Detection\Coverage` — ATT&CK detection-coverage matrix.
+- `Modules\Detection\DependencyManager` — dependency validation (cycle
+  detection), topological ordering, and evaluation-time prerequisite gating.
+- Detection API actions: `versions`, `simulations`, `coverage`, `performance`,
+  `recompute_perf`, `tests` (list/create), `run_tests`, `delete_test`,
+  `set_dependencies`. Rule version snapshots on create/update.
+- `views/detections/coverage.php` — ATT&CK coverage dashboard (`/detections/coverage`).
+- `tests/Task2DetectionTest.php` — Sigma eval, cycle detection, topo order,
+  performance scoring (6 tests).
+- `docs/DETECTION-ENGINE.md`.
+
+#### Changed
+- `modules/Detection/Engine.php` — **simulation mode**: `shadow` rules now
+  record would-fire matches to `detection_simulations` instead of creating
+  alerts (previously shadow behaved like production); production rules gain a
+  dependency gate and sampled eval-time measurement. All new behavior is
+  guarded so unmigrated installs evaluate rules exactly as before.
+- `api/v1/detections.php`, `config/routes.php`, `cli/worker.php`,
+  `views/detections/index.php`.
+
+#### Compatibility / rollback
+- Additive migration; behavior change limited to `shadow` rules (now simulate).
+  Rollback: drop migration `0002` tables/columns and the prior code path
+  restores shadow-as-production behavior. No API/route/column removed.
+
 ### 2026-06-11 — Roadmap kickoff + Task 1 (Enterprise Auth & Session Security)
 
 #### Added

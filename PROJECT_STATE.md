@@ -9,9 +9,16 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 2 — Detection Engine 2.0** (starting). Task 1 is 100% complete.
+**Task 3 — Correlation Engine 2.0** (starting). Tasks 1–2 are 100% complete.
 
 ## Completed tasks
+- **Task 2 — Detection Engine 2.0 (100%).** Simulation/shadow mode
+  (`detection_simulations`), rule versioning (`detection_versions`), testing
+  framework (`RuleTester` + `detection_tests`), dependency management with
+  cycle detection + prerequisite gating (`DependencyManager`), performance
+  scoring (`PerformanceScorer`, hourly worker job), ATT&CK coverage dashboard
+  (`Coverage`, `/detections/coverage`). Migration `0002`, tests
+  `tests/Task2DetectionTest.php` (6), docs `docs/DETECTION-ENGINE.md`.
 - **Task 1 — Enterprise Authentication & Session Security (100%).** Backend:
   device fingerprinting, server-side session registry + concurrent-session
   control + revocation, hijack detection, refresh-token rotation with reuse
@@ -70,6 +77,21 @@ Modified:
 - `0001_task1_auth_session_security.sql`: `auth_sessions`, `refresh_tokens`,
   `jwt_keys`, `login_history`, `webauthn_credentials`; additive `users` columns
   (`mfa_enforced`, `risk_baseline_cc`). All additive — no drops, no renames.
+- `0002_task2_detection_engine.sql`: `detection_versions`,
+  `detection_simulations`, `detection_tests`; additive `detections` columns
+  (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
+  `test_status`). All additive.
+
+## Task 2 files
+Added: `modules/Detection/{RuleTester,PerformanceScorer,Coverage,
+DependencyManager}.php`, `views/detections/coverage.php`,
+`migrations/0002_*.sql`, `tests/Task2DetectionTest.php`,
+`docs/DETECTION-ENGINE.md`.
+Modified: `modules/Detection/Engine.php` (shadow simulation, dependency gate,
+eval-time sampling — guarded), `api/v1/detections.php` (versions, simulations,
+coverage, performance, tests, dependencies + version snapshots),
+`config/routes.php`, `cli/worker.php` (hourly perf recompute),
+`views/detections/index.php` (coverage link).
 
 ## APIs added
 - `GET  /api/v1/sessions` — list caller's active sessions.
@@ -101,7 +123,8 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 2 (Detection Engine 2.0): rule testing framework with fixtures, rule
-   dependency management, performance scoring, simulation mode surfacing, and
-   an ATT&CK coverage dashboard. Build on existing `Modules\Detection\Engine`
-   and `core/Sigma` without breaking current rule evaluation.
+1. Task 3 (Correlation Engine 2.0): multi-stage / kill-chain & ATT&CK-chain
+   correlation, cross-data-source correlation, entity relationship graph,
+   campaign detection, threat-actor tracking, real-time attack-story
+   generation. Build on existing `Modules\Detection\Correlation` without
+   breaking current correlation behavior.

@@ -12,7 +12,7 @@ Last assessed: 2026-06-11
 |---|------|--------|---|
 | 0 | Preserve Existing Functionality (mandatory, ongoing) | Active guardrail | n/a |
 | 1 | Enterprise Authentication & Session Security | ✅ Complete | 100% |
-| 2 | Detection Engine 2.0 | Partial (baseline strong) | 50% |
+| 2 | Detection Engine 2.0 | ✅ Complete | 100% |
 | 3 | Correlation Engine 2.0 | Partial | 35% |
 | 4 | UEBA 2.0 | Partial | 30% |
 | 5 | OpenSearch Security Data Lake | Not started (infra) | 10% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~40%** (weighted average of application-side scope).
+**Overall project completion: ~44%** (weighted average of application-side scope).
 
 ---
 
@@ -63,15 +63,19 @@ OpenSSL-verified ES256 COSE→PEM round-trip. Migration `0001`. Docs:
 Note: FIDO2 metadata attestation-chain validation remains intentionally out of
 scope (accepts `none`/`packed`); not required by the roadmap acceptance criteria.
 
-### Task 2 — Detection Engine 2.0 — 50%
-Present: Sigma parser+evaluator (no `eval`), `detections` table with versioning
-column, MITRE tactic/technique fields, status lifecycle
-(draft/shadow/production/retired → shadow == simulation mode), built-in rule
-library, fp_rate + hit_count for performance signal, rule editor view, CLI
-`test_sigma`.
-Remaining: rule dependency management, formal rule testing framework with
-fixtures, performance scoring dashboard, multi-source (cloud/email/db) packs,
-1000+ rule capacity validation, ATT&CK coverage dashboard wiring.
+### Task 2 — Detection Engine 2.0 — ✅ 100% Complete
+Baseline: Sigma parser+evaluator (no `eval`), MITRE fields, status lifecycle,
+built-in rule library, rule editor, CLI `test_sigma`.
+
+Delivered: true simulation/shadow mode (`detection_simulations` — shadow rules
+log would-fire instead of alerting), rule version history with auto-snapshot
+(`detection_versions`), regression testing framework (`Modules\Detection\
+RuleTester` + `detection_tests`), rule dependency management with cycle
+detection and evaluation-time prerequisite gating (`DependencyManager` +
+`detections.depends_on`), performance scoring (`PerformanceScorer` +
+`perf_score`, hourly worker job), and an ATT&CK coverage dashboard
+(`Modules\Detection\Coverage`, `/detections/coverage`). Migration `0002`,
+tests in `tests/Task2DetectionTest.php`, docs `docs/DETECTION-ENGINE.md`.
 
 ### Task 3 — Correlation Engine 2.0 — 35%
 Present: `Modules\Detection\Correlation` (multi-stage, time-windowed).

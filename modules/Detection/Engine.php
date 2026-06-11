@@ -8,6 +8,8 @@ use Spectranox\Modules\Alerts\Manager as AlertManager;
 use Spectranox\Modules\IOC\Matcher as IocMatcher;
 use Spectranox\Modules\Playbooks\Engine as PlaybookEngine;
 use Spectranox\Modules\UEBA\Anomaly as UebaAnomaly;
+use Spectranox\Modules\Detection\PerformanceScorer;
+use Spectranox\Modules\Detection\DependencyManager;
 
 /**
  * Core detection pipeline.
@@ -29,8 +31,14 @@ final class Engine
 
     private function loadRules(): void
     {
-        $rules = DB::all("SELECT id, tenant_id, sigma_id, title, severity, mitre_tactics, mitre_techniques, rule_yaml
-                          FROM detections WHERE status IN ('production','shadow')");
+        // Prefer the Task 2 columns; fall back for installs without migration 0002.
+        try {
+            $rules = DB::all("SELECT id, tenant_id, sigma_id, title, severity, status, depends_on, mitre_tactics, mitre_techniques, rule_yaml
+                              FROM detections WHERE status IN ('production','shadow')");
+        } catch (\Throwable $e) {
+            $rules = DB::all("SELECT id, tenant_id, sigma_id, title, severity, status, mitre_tactics, mitre_techniques, rule_yaml
+                              FROM detections WHERE status IN ('production','shadow')");
+        }
         foreach ($rules as $r) {
             try {
                 $parsed = Sigma::parseYaml($r['rule_yaml']);
@@ -75,7 +83,46 @@ final class Engine
             if (!Sigma::logsourceMatches($rule['parsed'], $event)) continue;
 
             try {
-                if (($rule['matcher'])($event)) {
+                $t0 = hrtime(true);
+                $matched = ($rule['matcher'])($event);
+                $elapsedUs = (hrtime(true) - $t0) / 1000.0;
+
+                // Sample evaluation cost for performance scoring (~1 in 20).
+                if (random_int(1, 20) === 1) {
+                    try { PerformanceScorer::recordEval($r['id'], $elapsedUs); } catch (\Throwable $e) {}
+                }
+
+                if ($matched) {
+                    $isShadow = ($r['status'] ?? 'production') === 'shadow';
+
+                    // Dependency gate (production only): a dependent rule fires
+                    // only when its prerequisites recently fired for an
+                    // overlapping entity. Guarded for unmigrated installs.
+                    if (!$isShadow && !empty($r['depends_on'])) {
+                        try {
+                            if (!DependencyManager::prerequisitesSatisfied($r, $event)) {
+                                continue;
+                            }
+                        } catch (\Throwable $e) { /* fail open: allow the alert */ }
+                    }
+
+                    if ($isShadow) {
+                        // Simulation mode: record a would-fire, do NOT alert.
+                        try {
+                            DB::insert('detection_simulations', [
+                                'detection_id' => $r['id'],
+                                'tenant_id'    => $event['tenant_id'],
+                                'event_id'     => $event['id'] ?? null,
+                                'severity'     => $r['severity'],
+                                'entities'     => json_encode(self::entitiesFromEvent($event)),
+                            ]);
+                        } catch (\Throwable $e) {
+                            Logger::warn('simulation_write_failed', ['rule' => $r['id'], 'err' => $e->getMessage()]);
+                        }
+                        DB::run("UPDATE detections SET hit_count = hit_count + 1, last_hit_at = NOW() WHERE id = :i", ['i' => $r['id']]);
+                        continue;
+                    }
+
                     $tac = json_decode((string)($r['mitre_tactics'] ?? '[]'), true) ?: [];
                     $tec = json_decode((string)($r['mitre_techniques'] ?? '[]'), true) ?: [];
                     $alerts[] = AlertManager::createOrCorrelate([

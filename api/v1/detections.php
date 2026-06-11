@@ -7,6 +7,7 @@ if (!defined("BASE_PATH")) {
 }
 
 use Spectranox\Core\{Auth, DB, Tenant, Ulid, Csrf, Sigma, Audit, Http\Request};
+use Spectranox\Modules\Detection\{RuleTester, PerformanceScorer, Coverage, DependencyManager};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -19,13 +20,125 @@ $action = $_GET['action'] ?? 'list';
 $id = $request->params['id'] ?? null;
 $csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
 
+// Snapshot the current rule body into detection_versions (Task 2 versioning).
+$snapshotVersion = function (string $detId, ?string $note) use ($tid): void {
+    $cur = DB::first("SELECT id, tenant_id, version, title, severity, status, rule_yaml, author FROM detections WHERE id = :i", ['i' => $detId]);
+    if (!$cur) return;
+    try {
+        DB::insert('detection_versions', [
+            'id'           => Ulid::generate(),
+            'detection_id' => $cur['id'],
+            'tenant_id'    => $cur['tenant_id'],
+            'version'      => (int)$cur['version'],
+            'title'        => $cur['title'],
+            'severity'     => $cur['severity'],
+            'status'       => $cur['status'],
+            'rule_yaml'    => $cur['rule_yaml'],
+            'change_note'  => $note !== null ? substr($note, 0, 512) : null,
+            'author'       => Auth::user()['email'] ?? $cur['author'] ?? null,
+        ]);
+    } catch (\Throwable $e) { /* versions table absent on unmigrated installs */ }
+};
+
 switch ($action) {
     case 'list':
         Auth::require('detection.read');
-        $rows = DB::all("SELECT id, sigma_id, title, severity, status, category, mitre_tactics, mitre_techniques, hit_count, last_hit_at, fp_rate, version, updated_at
-                         FROM detections WHERE tenant_id IS NULL OR tenant_id=:t
-                         ORDER BY status='production' DESC, hit_count DESC LIMIT 500", ['t' => $tid]);
+        // Tolerate installs without migration 0002 (perf_score/test_status).
+        try {
+            $rows = DB::all("SELECT id, sigma_id, title, severity, status, category, mitre_tactics, mitre_techniques, hit_count, last_hit_at, fp_rate, perf_score, test_status, version, updated_at
+                             FROM detections WHERE tenant_id IS NULL OR tenant_id=:t
+                             ORDER BY status='production' DESC, hit_count DESC LIMIT 500", ['t' => $tid]);
+        } catch (\Throwable $e) {
+            $rows = DB::all("SELECT id, sigma_id, title, severity, status, category, mitre_tactics, mitre_techniques, hit_count, last_hit_at, fp_rate, version, updated_at
+                             FROM detections WHERE tenant_id IS NULL OR tenant_id=:t
+                             ORDER BY status='production' DESC, hit_count DESC LIMIT 500", ['t' => $tid]);
+        }
         echo json_encode(['data' => $rows]);
+        return;
+
+    case 'versions':
+        Auth::require('detection.read');
+        $rows = DB::all("SELECT id, version, title, severity, status, change_note, author, created_at
+                           FROM detection_versions WHERE detection_id = :i ORDER BY version DESC", ['i' => $id]);
+        echo json_encode(['data' => $rows]);
+        return;
+
+    case 'simulations':
+        Auth::require('detection.read');
+        $rows = DB::all("SELECT id, event_id, severity, entities, matched_at
+                           FROM detection_simulations WHERE detection_id = :i AND tenant_id = :t
+                          ORDER BY matched_at DESC LIMIT 200", ['i' => $id, 't' => $tid]);
+        $count = (int)DB::value("SELECT COUNT(*) FROM detection_simulations WHERE detection_id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        echo json_encode(['total' => $count, 'data' => $rows]);
+        return;
+
+    case 'coverage':
+        Auth::require('detection.read');
+        $statuses = isset($_GET['include_shadow']) && $_GET['include_shadow'] === '1'
+            ? ['production', 'shadow'] : ['production'];
+        echo json_encode(Coverage::matrix($tid, $statuses));
+        return;
+
+    case 'performance':
+        Auth::require('detection.read');
+        try {
+            $rows = DB::all("SELECT id, sigma_id, title, severity, status, hit_count, fp_rate, perf_score, avg_eval_us, eval_samples, test_status, last_tested_at
+                               FROM detections WHERE (tenant_id IS NULL OR tenant_id=:t)
+                              ORDER BY perf_score IS NULL, perf_score ASC LIMIT 500", ['t' => $tid]);
+        } catch (\Throwable $e) {
+            http_response_code(409); echo json_encode(['error' => 'migration_required', 'detail' => 'Run migration 0002']); return;
+        }
+        echo json_encode(['data' => $rows]);
+        return;
+
+    case 'recompute_perf':
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $n = PerformanceScorer::recomputeAll($tid);
+        Audit::log('detection.perf_recomputed', 'detection', null, 'success', ['rules' => $n]);
+        echo json_encode(['ok' => true, 'recomputed' => $n]);
+        return;
+
+    case 'tests':
+        Auth::require('detection.read');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+            echo json_encode(['data' => RuleTester::listCases((string)$id)]);
+            return;
+        }
+        // POST = create a stored regression case
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $sample = $d['sample_event'] ?? [];
+        if (!is_array($sample) || !$sample) { http_response_code(422); echo json_encode(['error' => 'sample_event_required']); return; }
+        $newId = RuleTester::createCase((string)$id, $tid, (string)($d['name'] ?? 'case'), $sample, (bool)($d['expect_match'] ?? true), Auth::user()['id'] ?? null);
+        Audit::log('detection.test_created', 'detection', (string)$id, 'success');
+        echo json_encode(['ok' => true, 'id' => $newId]);
+        return;
+
+    case 'delete_test':
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $testId = (string)($_GET['test'] ?? $request->json()['test_id'] ?? '');
+        if ($testId === '') { http_response_code(422); echo json_encode(['error' => 'test_id_required']); return; }
+        echo json_encode(['deleted' => RuleTester::deleteCase($testId, (string)$id)]);
+        return;
+
+    case 'run_tests':
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        echo json_encode(RuleTester::runAll((string)$id));
+        return;
+
+    case 'set_dependencies':
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $deps = array_values(array_filter((array)($request->json()['depends_on'] ?? []), 'is_string'));
+        $v = DependencyManager::validate((string)$id, $deps, $tid);
+        if (!$v['ok']) { http_response_code(422); echo json_encode(['error' => 'invalid_dependencies', 'detail' => $v['errors']]); return; }
+        DB::update('detections', ['depends_on' => json_encode($deps)], ['id' => $id, 'tenant_id' => $tid]);
+        Audit::log('detection.dependencies_set', 'detection', (string)$id, 'success', ['depends_on' => $deps]);
+        echo json_encode(['ok' => true, 'depends_on' => $deps]);
         return;
 
     case 'show':
@@ -58,7 +171,13 @@ switch ($action) {
             'rule_compiled'   => json_encode($parsed),
             'created_by'      => Auth::user()['id'] ?? null,
         ];
+        if (!empty($d['depends_on']) && is_array($d['depends_on'])) {
+            $row['depends_on'] = json_encode(array_values(array_filter($d['depends_on'], 'is_string')));
+        }
+        // Drop Task 2 columns if the table predates migration 0002.
+        try { $cols = array_column(DB::all("SHOW COLUMNS FROM detections"), 'Field'); $row = array_intersect_key($row, array_flip($cols)); } catch (\Throwable $e) {}
         DB::insert('detections', $row);
+        $snapshotVersion($row['id'], 'initial version');
         Audit::log('detection.created', 'detection', $row['id'], 'success', ['title' => $row['title']]);
         echo json_encode($row);
         return;
@@ -67,10 +186,15 @@ switch ($action) {
         Auth::require('detection.write');
         if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
         $d = $request->json();
+        // Snapshot the prior version before mutating (Task 2 versioning).
+        $snapshotVersion((string)$id, $d['change_note'] ?? null);
         $changes = ['rule_yaml' => (string)$d['rule_yaml'], 'updated_at' => date('Y-m-d H:i:s')];
         if (isset($d['status'])) $changes['status'] = (string)$d['status'];
         try { $parsed = Sigma::parseYaml($changes['rule_yaml']); $changes['rule_compiled'] = json_encode($parsed); $changes['title'] = (string)($parsed['title'] ?? 'Untitled'); }
         catch (\Throwable $e) { http_response_code(422); echo json_encode(['error' => 'bad_yaml']); return; }
+        // Editing a rule resets its test status until re-validated.
+        try { $changes['test_status'] = 'untested'; DB::run("UPDATE detections SET version = version + 1 WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]); }
+        catch (\Throwable $e) { unset($changes['test_status']); }
         DB::update('detections', $changes, ['id' => $id, 'tenant_id' => $tid]);
         Audit::log('detection.updated', 'detection', (string)$id, 'success');
         echo json_encode(['ok' => true]);

@@ -22,6 +22,7 @@ ob_start();
       <option value="">All tactics</option><option>Initial Access</option><option>Execution</option><option>Persistence</option><option>Privilege Escalation</option><option>Defense Evasion</option><option>Credential Access</option><option>Discovery</option><option>Lateral Movement</option><option>Exfiltration</option><option>Impact</option>
     </select>
     <div class="flex-1"></div>
+    <a href="/detections/coverage" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded">ATT&CK Coverage</a>
     <a href="/detections/new" class="text-xs px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 rounded font-bold">+ New rule</a>
   </div>
 

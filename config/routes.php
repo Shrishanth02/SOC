@@ -40,6 +40,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/hunt',                   'views/hunt.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
+    $r->get('/detections/coverage',    'views/detections/coverage.php');
     $r->get('/detections/{id}',        'views/detections/editor.php');
     $r->get('/intel',                  'views/intel.php');
     $r->get('/playbooks',              'views/playbooks.php');
@@ -87,11 +88,23 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/cases/{id}/attach',     'api/v1/cases.php?action=attach_alert');
 
     $r->get('/detections',             'api/v1/detections.php');
+    // Literal sub-paths registered before {id} so they aren't captured as ids.
+    $r->get('/detections/coverage',    'api/v1/detections.php?action=coverage');
+    $r->get('/detections/performance', 'api/v1/detections.php?action=performance');
+    $r->post('/detections/recompute-perf', 'api/v1/detections.php?action=recompute_perf');
     $r->post('/detections',            'api/v1/detections.php?action=create');
     $r->get('/detections/{id}',        'api/v1/detections.php?action=show');
     $r->put('/detections/{id}',        'api/v1/detections.php?action=update');
     $r->post('/detections/{id}/test',  'api/v1/detections.php?action=test');
     $r->post('/detections/{id}/promote','api/v1/detections.php?action=promote');
+    // Task 2 — versioning, simulation, testing framework, dependencies
+    $r->get('/detections/{id}/versions',     'api/v1/detections.php?action=versions');
+    $r->get('/detections/{id}/simulations',  'api/v1/detections.php?action=simulations');
+    $r->get('/detections/{id}/tests',        'api/v1/detections.php?action=tests');
+    $r->post('/detections/{id}/tests',       'api/v1/detections.php?action=tests');
+    $r->post('/detections/{id}/tests/run',   'api/v1/detections.php?action=run_tests');
+    $r->post('/detections/{id}/tests/delete','api/v1/detections.php?action=delete_test');
+    $r->post('/detections/{id}/dependencies','api/v1/detections.php?action=set_dependencies');
 
     $r->get('/iocs',                   'api/v1/iocs.php');
     $r->post('/iocs',                  'api/v1/iocs.php?action=create');
