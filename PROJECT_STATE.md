@@ -9,9 +9,16 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 10 — Advanced Case Management** (starting). Tasks 1–9 complete (app-side).
+**Task 11 — Asset & Attack Surface Management** (starting). Tasks 1–10 complete
+(app-side).
 
 ## Completed tasks
+- **Task 10 — Advanced Case Management (100%).** Timeline reconstruction
+  (`Manager::timeline`/`mergeTimeline`), per-case ATT&CK mapping
+  (`attackMapping` + `cases.mitre_techniques`), case-to-case linking
+  (`case_links`); case-detail UI timeline + ATT&CK chips + linked cases.
+  Migration `0006`, tests `tests/Task10CasesTest.php` (3), docs
+  `docs/CASE-MANAGEMENT.md`.
 - **Task 9 — SOAR Enterprise (100%).** Visual playbook builder (`/playbooks`),
   new response actions (isolate_endpoint, quarantine_file, disable_user,
   create_ticket), Jira + ServiceNow connectors (`Modules\Ticketing`), action
@@ -120,6 +127,14 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 10 files
+Added: `migrations/0006_task10_cases.sql`, `tests/Task10CasesTest.php`,
+`docs/CASE-MANAGEMENT.md`.
+Modified: `modules/Cases/Manager.php` (timeline/mergeTimeline/attackMapping/
+linkCase/unlinkCase/links), `api/v1/cases.php` (timeline/attack/links/link/
+unlink), `config/routes.php`, `views/cases/show.php` (timeline + ATT&CK +
+linked cases). Migration `0006`: `case_links`, `cases.mitre_techniques`.
+
 ## Task 9 files
 Added: `modules/Ticketing/{Jira,ServiceNow}.php`, `tests/Task9SoarTest.php`,
 `docs/SOAR.md`.
@@ -225,6 +240,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 10 (Advanced Case Management): timeline reconstruction, per-case ATT&CK
-   mapping, and case-to-case linking on top of the existing case lifecycle/
-   SLA/notes/evidence. Build on `Modules\Cases\Manager` + `cases` tables.
+1. Task 11 (Asset & Attack Surface Management): vulnerability inventory,
+   exposure scoring, attack-surface graph, and Nmap/Shodan/Censys connectors on
+   top of the existing `assets` table + `Modules\Assets\Manager`.

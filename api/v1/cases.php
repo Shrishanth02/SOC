@@ -76,6 +76,34 @@ switch ($action) {
         $ok = CaseManager::attachAlert($tid, (string)$id, (string)$aid);
         echo json_encode(['ok' => $ok]);
         return;
+
+    // ---------- Task 10: timeline, ATT&CK mapping, linking ----------
+    case 'timeline':
+        echo json_encode(['data' => CaseManager::timeline($tid, (string)$id)]);
+        return;
+
+    case 'attack':
+        echo json_encode(['data' => CaseManager::attackMapping($tid, (string)$id)]);
+        return;
+
+    case 'links':
+        echo json_encode(['data' => CaseManager::links($tid, (string)$id)]);
+        return;
+
+    case 'link':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $ok = CaseManager::linkCase($tid, (string)$id, (string)($d['linked_case_id'] ?? ''), (string)($d['relation'] ?? 'related'), $d['note'] ?? null);
+        echo json_encode(['ok' => $ok]);
+        return;
+
+    case 'unlink':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $ok = CaseManager::unlinkCase($tid, (string)$id, (string)($request->json()['linked_case_id'] ?? ''));
+        echo json_encode(['ok' => $ok]);
+        return;
 }
 
 http_response_code(404);

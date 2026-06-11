@@ -142,6 +142,126 @@ final class Manager
         return $c;
     }
 
+    // ---------- Timeline reconstruction (Task 10) ----------
+
+    /**
+     * Merge heterogeneous case activity into one chronological timeline.
+     * Pure: takes pre-fetched item lists, returns a single sorted array. Each
+     * input item must have an 'at' (datetime string) and the fields below.
+     * @return array<int,array{at:string,type:string,title:string,detail:string}>
+     */
+    public static function mergeTimeline(array ...$streams): array
+    {
+        $merged = [];
+        foreach ($streams as $stream) foreach ($stream as $item) {
+            if (empty($item['at'])) continue;
+            $merged[] = [
+                'at'     => (string)$item['at'],
+                'type'   => (string)($item['type'] ?? 'event'),
+                'title'  => (string)($item['title'] ?? ''),
+                'detail' => (string)($item['detail'] ?? ''),
+            ];
+        }
+        usort($merged, fn($a, $b) => strtotime($a['at']) <=> strtotime($b['at']));
+        return $merged;
+    }
+
+    /** Reconstruct a case timeline from its alerts, events, notes, and evidence. */
+    public static function timeline(string $tenantId, string $caseId): array
+    {
+        $case = DB::first("SELECT id, opened_at, closed_at, title FROM cases WHERE id=:c AND tenant_id=:t", ['c' => $caseId, 't' => $tenantId]);
+        if (!$case) return [];
+
+        $caseEvents = [['at' => $case['opened_at'], 'type' => 'case', 'title' => 'Case opened', 'detail' => $case['title']]];
+        if ($case['closed_at']) $caseEvents[] = ['at' => $case['closed_at'], 'type' => 'case', 'title' => 'Case closed', 'detail' => ''];
+
+        $alerts = DB::all(
+            "SELECT a.id, a.title, a.severity, a.first_seen, a.event_ids, a.mitre_technique
+               FROM alerts a JOIN case_alerts ca ON ca.alert_id=a.id WHERE ca.case_id=:c",
+            ['c' => $caseId]
+        );
+        $alertItems = []; $eventIds = [];
+        foreach ($alerts as $a) {
+            $alertItems[] = ['at' => $a['first_seen'], 'type' => 'alert', 'title' => $a['title'],
+                             'detail' => $a['severity'] . ($a['mitre_technique'] ? ' · ' . $a['mitre_technique'] : '')];
+            foreach (json_decode((string)($a['event_ids'] ?? '[]'), true) ?: [] as $eid) if ($eid) $eventIds[] = $eid;
+        }
+        $eventItems = [];
+        if ($eventIds) {
+            $eventIds = array_slice(array_values(array_unique($eventIds)), 0, 200);
+            $in = implode(',', array_fill(0, count($eventIds), '?'));
+            foreach (DB::all("SELECT occurred_at, category, action, message, src_ip FROM events WHERE id IN ($in) ORDER BY occurred_at ASC", $eventIds) as $e) {
+                $eventItems[] = ['at' => $e['occurred_at'], 'type' => 'event',
+                                 'title' => trim(($e['category'] ?? '') . ' ' . ($e['action'] ?? '')),
+                                 'detail' => $e['message'] ?? ($e['src_ip'] ?? '')];
+            }
+        }
+        $notes = array_map(fn($n) => ['at' => $n['created_at'], 'type' => 'note', 'title' => 'Note by ' . ($n['email'] ?? 'analyst'), 'detail' => $n['body']],
+            DB::all("SELECT n.created_at, n.body, u.email FROM case_notes n LEFT JOIN users u ON u.id=n.user_id WHERE n.case_id=:c", ['c' => $caseId]));
+        $evidence = array_map(fn($e) => ['at' => $e['created_at'], 'type' => 'evidence', 'title' => 'Evidence: ' . $e['filename'], 'detail' => $e['sha256']],
+            DB::all("SELECT created_at, filename, sha256 FROM case_evidence WHERE case_id=:c", ['c' => $caseId]));
+
+        return self::mergeTimeline($caseEvents, $alertItems, $eventItems, $notes, $evidence);
+    }
+
+    /** Aggregate ATT&CK techniques/tactics from a case's attached alerts; persist. */
+    public static function attackMapping(string $tenantId, string $caseId): array
+    {
+        $rows = DB::all(
+            "SELECT a.mitre_tactic, a.mitre_technique, COUNT(*) c
+               FROM alerts a JOIN case_alerts ca ON ca.alert_id=a.id
+              WHERE ca.case_id=:c AND a.mitre_technique IS NOT NULL AND a.mitre_technique<>''
+              GROUP BY a.mitre_tactic, a.mitre_technique ORDER BY c DESC",
+            ['c' => $caseId]
+        );
+        $techniques = [];
+        foreach ($rows as $r) {
+            $techniques[] = ['tactic' => $r['mitre_tactic'], 'technique' => $r['mitre_technique'], 'count' => (int)$r['c']];
+        }
+        try {
+            DB::run("UPDATE cases SET mitre_techniques=:m WHERE id=:c AND tenant_id=:t",
+                    ['m' => json_encode($techniques), 'c' => $caseId, 't' => $tenantId]);
+        } catch (\Throwable $e) { /* column absent on unmigrated installs */ }
+        return $techniques;
+    }
+
+    // ---------- Case-to-case linking (Task 10) ----------
+
+    public static function linkCase(string $tenantId, string $caseId, string $linkedCaseId, string $relation = 'related', ?string $note = null): bool
+    {
+        if ($caseId === $linkedCaseId) return false;
+        $a = DB::value("SELECT id FROM cases WHERE id=:i AND tenant_id=:t", ['i' => $caseId, 't' => $tenantId]);
+        $b = DB::value("SELECT id FROM cases WHERE id=:i AND tenant_id=:t", ['i' => $linkedCaseId, 't' => $tenantId]);
+        if (!$a || !$b) return false;
+        DB::run("INSERT IGNORE INTO case_links (case_id, linked_case_id, relation, note, created_by) VALUES (:c,:l,:r,:n,:u)",
+                ['c' => $caseId, 'l' => $linkedCaseId, 'r' => $relation, 'n' => $note, 'u' => Auth::user()['id'] ?? null]);
+        Audit::log('case.linked', 'case', $caseId, 'success', ['linked' => $linkedCaseId, 'relation' => $relation]);
+        return true;
+    }
+
+    public static function unlinkCase(string $tenantId, string $caseId, string $linkedCaseId): bool
+    {
+        $owns = DB::value("SELECT id FROM cases WHERE id=:i AND tenant_id=:t", ['i' => $caseId, 't' => $tenantId]);
+        if (!$owns) return false;
+        $n = DB::run("DELETE FROM case_links WHERE case_id=:c AND linked_case_id=:l", ['c' => $caseId, 'l' => $linkedCaseId])->rowCount();
+        return $n > 0;
+    }
+
+    /** Linked cases (both directions). */
+    public static function links(string $tenantId, string $caseId): array
+    {
+        return DB::all(
+            "SELECT cl.relation, cl.note, c.id, c.number, c.title, c.severity, c.status
+               FROM case_links cl JOIN cases c ON c.id = cl.linked_case_id
+              WHERE cl.case_id = :c AND c.tenant_id = :t
+             UNION
+             SELECT cl.relation, cl.note, c.id, c.number, c.title, c.severity, c.status
+               FROM case_links cl JOIN cases c ON c.id = cl.case_id
+              WHERE cl.linked_case_id = :c2 AND c.tenant_id = :t2",
+            ['c' => $caseId, 't' => $tenantId, 'c2' => $caseId, 't2' => $tenantId]
+        );
+    }
+
     public static function metrics(string $tenantId): array
     {
         return [

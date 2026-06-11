@@ -89,6 +89,11 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/cases/{id}/notes',      'api/v1/cases.php?action=add_note');
     $r->post('/cases/{id}/evidence',   'api/v1/cases.php?action=add_evidence');
     $r->post('/cases/{id}/attach',     'api/v1/cases.php?action=attach_alert');
+    $r->get('/cases/{id}/timeline',    'api/v1/cases.php?action=timeline');
+    $r->get('/cases/{id}/attack',      'api/v1/cases.php?action=attack');
+    $r->get('/cases/{id}/links',       'api/v1/cases.php?action=links');
+    $r->post('/cases/{id}/link',       'api/v1/cases.php?action=link');
+    $r->post('/cases/{id}/unlink',     'api/v1/cases.php?action=unlink');
 
     $r->get('/detections',             'api/v1/detections.php');
     // Literal sub-paths registered before {id} so they aren't captured as ids.

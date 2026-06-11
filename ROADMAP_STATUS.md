@@ -20,7 +20,7 @@ Last assessed: 2026-06-11
 | 7 | Threat Intelligence Platform | ✅ Complete | 100% |
 | 8 | Threat Hunting Platform | ✅ Complete | 100% |
 | 9 | SOAR Enterprise | ✅ Complete | 100% |
-| 10 | Advanced Case Management | Partial (baseline strong) | 60% |
+| 10 | Advanced Case Management | ✅ Complete | 100% |
 | 11 | Asset & Attack Surface Management | Partial | 25% |
 | 13 | Enterprise Dashboard | Partial | 45% |
 | 14 | MSSP Multi-Tenant Platform | Partial | 50% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~70%** (weighted average of application-side scope).
+**Overall project completion: ~73%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -155,9 +155,14 @@ response actions `isolate_endpoint`, `quarantine_file`, `disable_user`, and
 catalog API + playbook CRUD (`show`/`update`/`toggle`/`delete`). Tests
 `tests/Task9SoarTest.php` (3), docs `docs/SOAR.md`. No DB migration.
 
-### Task 10 — Advanced Case Management — 60%
-Present: case lifecycle states, SLA due, notes, evidence (hashed), alert linking.
-Remaining: timeline reconstruction, per-case ATT&CK mapping, case-to-case linking.
+### Task 10 — Advanced Case Management — ✅ 100% Complete
+Baseline: case lifecycle, SLA, notes, evidence (hashed), alert linking.
+Delivered: timeline reconstruction (`Manager::timeline` merging case/alerts/
+events/notes/evidence; pure `mergeTimeline`), per-case ATT&CK mapping
+(`attackMapping` + `cases.mitre_techniques`), case-to-case linking
+(`case_links` + link/unlink/links); case-detail UI timeline, ATT&CK chips, and
+linked-cases panel. Migration `0006`, tests `tests/Task10CasesTest.php` (3),
+docs `docs/CASE-MANAGEMENT.md`.
 
 ### Task 11 — Asset & Attack Surface Management — 25%
 Present: `assets` table + manager, criticality, tags, agent status.

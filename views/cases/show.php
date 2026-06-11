@@ -35,6 +35,24 @@ ob_start();
       </div>
 
       <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
+        <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">Timeline reconstruction</div>
+        <div class="relative pl-4 space-y-3 max-h-96 overflow-y-auto border-l border-slate-800">
+          <template x-for="(t,i) in timeline" :key="i">
+            <div class="relative">
+              <span class="absolute -left-[21px] top-1 w-2 h-2 rounded-full" :class="dotClass(t.type)"></span>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span class="font-mono text-slate-500" x-text="(t.at||'').substring(0,19)"></span>
+                <span class="px-1.5 rounded text-[9px] uppercase font-bold" :class="dotText(t.type)" x-text="t.type"></span>
+              </div>
+              <div class="text-sm text-slate-200" x-text="t.title"></div>
+              <div class="text-[11px] text-slate-500 truncate" x-text="t.detail"></div>
+            </div>
+          </template>
+          <div x-show="timeline.length===0" class="text-slate-600 text-sm py-6">No timeline activity yet.</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
         <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">Investigation notes</div>
         <div class="space-y-3 mb-4 max-h-72 overflow-y-auto">
           <template x-for="n in cs.notes || []">
@@ -79,6 +97,34 @@ ob_start();
           <div class="flex justify-between"><dt class="text-slate-500">Priority</dt><dd class="text-slate-300" x-text="'P'+cs.priority"></dd></div>
         </dl>
       </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
+        <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">ATT&CK mapping</div>
+        <div class="flex flex-wrap gap-1.5">
+          <template x-for="(t,i) in attack" :key="i">
+            <span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-cyan-200" :title="t.tactic" x-text="t.technique + (t.count>1 ? ' ×'+t.count : '')"></span>
+          </template>
+          <span x-show="attack.length===0" class="text-slate-600 text-xs">No mapped techniques.</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
+        <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">Linked cases</div>
+        <div class="space-y-2 mb-3">
+          <template x-for="l in links" :key="l.id">
+            <div class="flex items-center justify-between text-xs">
+              <a :href="'/cases/'+l.id" class="text-cyan-300 hover:underline"><span x-text="'#'+l.number"></span> <span class="text-slate-300" x-text="l.title"></span></a>
+              <span class="text-[10px] px-1.5 rounded bg-slate-800 text-slate-400" x-text="l.relation"></span>
+            </div>
+          </template>
+          <div x-show="links.length===0" class="text-slate-600 text-xs">No linked cases.</div>
+        </div>
+        <form @submit.prevent="linkCase()" class="flex gap-1">
+          <input x-model="linkId" placeholder="case id to link" class="flex-1 bg-slate-800 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono">
+          <select x-model="linkRel" class="bg-slate-800 border border-slate-700 rounded px-1 text-[11px]"><option>related</option><option>duplicate</option><option>parent</option><option>child</option></select>
+          <button class="px-2 bg-slate-700 hover:bg-slate-600 rounded text-[11px]">Link</button>
+        </form>
+      </div>
     </aside>
   </div>
 </div>
@@ -86,11 +132,31 @@ ob_start();
 <script>
 function caseDetail(id) {
   return {
-    id, cs: {}, newNote: '',
+    id, cs: {}, newNote: '', timeline: [], attack: [], links: [], linkId: '', linkRel: 'related',
     async load() {
       const r = await fetch('/api/v1/cases/'+id, {credentials:'same-origin'});
       this.cs = await r.json();
+      this.loadExtras();
     },
+    async loadExtras() {
+      try {
+        const [tl, at, lk] = await Promise.all([
+          fetch('/api/v1/cases/'+id+'/timeline',{credentials:'same-origin'}),
+          fetch('/api/v1/cases/'+id+'/attack',{credentials:'same-origin'}),
+          fetch('/api/v1/cases/'+id+'/links',{credentials:'same-origin'}),
+        ]);
+        if (tl.ok) this.timeline = (await tl.json()).data || [];
+        if (at.ok) this.attack = (await at.json()).data || [];
+        if (lk.ok) this.links = (await lk.json()).data || [];
+      } catch (e) {}
+    },
+    async linkCase() {
+      if (!this.linkId.trim()) return;
+      const r = await fetch('/api/v1/cases/'+id+'/link', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({linked_case_id:this.linkId.trim(), relation:this.linkRel})});
+      if (r.ok) { this.linkId=''; this.loadExtras(); } else alert('Link failed.');
+    },
+    dotClass(t){ return ({alert:'bg-rose-400',event:'bg-slate-500',note:'bg-cyan-400',evidence:'bg-amber-400',case:'bg-emerald-400'})[t]||'bg-slate-500'; },
+    dotText(t){ return ({alert:'bg-rose-500/15 text-rose-300',event:'bg-slate-700 text-slate-400',note:'bg-cyan-500/15 text-cyan-300',evidence:'bg-amber-500/15 text-amber-300',case:'bg-emerald-500/15 text-emerald-300'})[t]||'bg-slate-700 text-slate-400'; },
     async addNote() {
       if (!this.newNote.trim()) return;
       await fetch('/api/v1/cases/'+id+'/notes', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({body: this.newNote})});

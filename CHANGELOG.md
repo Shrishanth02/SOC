@@ -5,6 +5,21 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 10 (Advanced Case Management)
+
+#### Added
+- `migrations/0006_task10_cases.sql` — `case_links` table + `cases.mitre_techniques`. Additive.
+- `Modules\Cases\Manager`: `timeline` (reconstruct from case/alerts/events/notes/
+  evidence) + pure `mergeTimeline`; `attackMapping` (aggregate + persist per-case
+  ATT&CK); `linkCase`/`unlinkCase`/`links` (case-to-case relations).
+- Case API: `/cases/{id}/timeline`, `/attack`, `/links`, `/link`, `/unlink`.
+- `views/cases/show.php` — timeline panel, ATT&CK chip cloud, linked-cases panel.
+- `tests/Task10CasesTest.php` (3), `docs/CASE-MANAGEMENT.md`.
+
+#### Compatibility / rollback
+- Additive migration; existing case lifecycle/SLA/notes/evidence/alert-linking
+  unchanged. Rollback: drop `case_links` + `cases.mitre_techniques`.
+
 ### 2026-06-11 — Task 9 (SOAR Enterprise)
 
 #### Added
