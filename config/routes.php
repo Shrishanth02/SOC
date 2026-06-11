@@ -30,6 +30,7 @@ $router->post('/api/v1/auth/refresh',          'api/auth.php?action=refresh');
 $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/',                       'views/dashboard.php');
     $r->get('/dashboard',              'views/dashboard.php');
+    $r->get('/dashboards',             'views/dashboards.php');
     $r->get('/fleet',                  'views/fleet.php');
     $r->get('/attack',                 'views/attack.php');
     $r->get('/geomap',                 'views/geomap.php');
@@ -170,6 +171,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->get('/dashboard/stats',        'api/v1/dashboard.php?action=stats');
     $r->get('/dashboard/stream',       'api/v1/dashboard.php?action=stream');
+    $r->get('/dashboard/variant',      'api/v1/dashboard.php?action=variant');
 
     // Session management (Task 1) — manage your own active sessions
     $r->get('/sessions',               'api/v1/sessions.php');

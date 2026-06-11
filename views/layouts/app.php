@@ -54,6 +54,7 @@ $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
         ['/reports',     'Reports',         'M9 17v-6h4V7l5 5-5 5v-4z'],
       ];
       $ops = [
+        ['/dashboards',  'Dashboards',      'M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z'],
         ['/hunt',        'Threat Hunting',  'M21 21l-4.3-4.3M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z'],
         ['/correlation', 'Correlation',     'M5 3a2 2 0 100 4 2 2 0 000-4z M19 17a2 2 0 100 4 2 2 0 000-4z M19 3a2 2 0 100 4 2 2 0 000-4z M7 5h8a2 2 0 012 2v8 M7 6.5l9 9'],
         ['/ueba',        'UEBA Risk',       'M16 7a4 4 0 11-8 0 4 4 0 018 0z M4 21v-1a5 5 0 015-5h6a5 5 0 015 5v1 M12 11v3 M12 16h.01'],

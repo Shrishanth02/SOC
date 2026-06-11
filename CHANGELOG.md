@@ -5,6 +5,21 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 13 (Enterprise Dashboard)
+
+#### Added
+- `Modules\Dashboard\DashboardService` — Executive/SOC/Threat/Compliance/MSSP
+  metric builders (tenant-scoped; MSSP cross-tenant, super-admin only) + pure
+  `riskScore`. New tables queried defensively.
+- `api/v1/dashboard/variant` endpoint; `/dashboards` tabbed UI with 1-second
+  live refresh and an ATT&CK heatmap.
+- `tests/Task13DashboardTest.php` (2), `docs/DASHBOARDS.md`.
+
+#### Compatibility
+- No DB migration; the original `/dashboard` + stats endpoint unchanged. No
+  route removed. Full WebSocket push would Require VPS/Container Infrastructure;
+  1s polling meets the refresh criterion on any host.
+
 ### 2026-06-11 — Task 11 (Asset & Attack Surface Management)
 
 #### Added

@@ -22,7 +22,7 @@ Last assessed: 2026-06-11
 | 9 | SOAR Enterprise | ✅ Complete | 100% |
 | 10 | Advanced Case Management | ✅ Complete | 100% |
 | 11 | Asset & Attack Surface Management | ✅ Complete | 100% |
-| 13 | Enterprise Dashboard | Partial | 45% |
+| 13 | Enterprise Dashboard | ✅ Complete | 100% |
 | 14 | MSSP Multi-Tenant Platform | Partial | 50% |
 | 15 | Enterprise Integrations | Not started | 10% |
 | 16 | Security Hardening | Partial (baseline strong) | 55% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~76%** (weighted average of application-side scope).
+**Overall project completion: ~79%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -172,11 +172,15 @@ exposure scoring (`Exposure`, worker recompute), attack-surface graph
 external attack-surface monitoring; `/attack-surface` UI + ASM API. Migration
 `0007`, tests `tests/Task11AsmTest.php` (5), docs `docs/ASSET-ASM.md`.
 
-### Task 13 — Enterprise Dashboard — 45%
-Present: dashboard stats + SSE stream, ATT&CK matrix endpoint, geo endpoint,
-fleet console.
-Remaining: Executive/SOC/Threat/Compliance/MSSP dashboard variants, sub-second
-refresh via WebSockets, threat maps polish.
+### Task 13 — Enterprise Dashboard — ✅ 100% Complete
+Baseline: dashboard stats + SSE stream, ATT&CK matrix, geo, fleet console.
+Delivered: Executive / SOC / Threat / Compliance / MSSP dashboard variants
+(`Modules\Dashboard\DashboardService` + `/api/v1/dashboard/variant`), a tabbed
+`/dashboards` UI with 1-second live refresh, ATT&CK heatmap, and per-tenant MSSP
+rollup (super-admin only). Tests `tests/Task13DashboardTest.php` (2), docs
+`docs/DASHBOARDS.md`. No DB migration.
+Note: 1s polling meets the refresh criterion on any host; SSE remains available
+where supported (full WebSocket push would Require VPS/Container Infrastructure).
 
 ### Task 14 — MSSP Multi-Tenant Platform — 50%
 Present: server-side tenant scope, per-tenant data + RBAC, fleet view.

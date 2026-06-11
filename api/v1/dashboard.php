@@ -4,6 +4,7 @@ declare(strict_types=1);
 use Spectranox\Core\{Auth, DB, Tenant, Http\Request};
 use Spectranox\Modules\Alerts\Manager as Alerts;
 use Spectranox\Modules\Cases\Manager as Cases;
+use Spectranox\Modules\Dashboard\DashboardService;
 
 // _DISABLED_SSE
 if (isset($_GET['action']) && $_GET['action'] === 'stream') { http_response_code(204); exit; }
@@ -20,6 +21,14 @@ header('Content-Type: application/json');
 if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
 if (function_exists("session_write_close")) @session_write_close(); // _RELEASE_SESSION_LOCK
 $tid = Tenant::require();
+
+// Enterprise dashboard variants (Task 13): ?action=variant&type=exec|soc|threat|compliance|mssp
+if (($_GET['action'] ?? '') === 'variant') {
+    $type = (string)($_GET['type'] ?? 'exec');
+    $isSuper = (Auth::user()['role'] ?? '') === 'super_admin';
+    echo json_encode(DashboardService::build($type, $tid, $isSuper));
+    return;
+}
 
 echo json_encode(buildStats($tid));
 

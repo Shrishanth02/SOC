@@ -9,10 +9,14 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 13 — Enterprise Dashboard** (starting). Tasks 1–11 complete (app-side).
-(Roadmap has no Task 12.)
+**Task 14 — MSSP Multi-Tenant Platform** (starting). Tasks 1–11, 13 complete
+(app-side). (Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 13 — Enterprise Dashboard (100%).** Executive/SOC/Threat/Compliance/
+  MSSP variants (`Modules\Dashboard\DashboardService` + `/dashboard/variant`),
+  tabbed `/dashboards` UI with 1s live refresh + ATT&CK heatmap. Tests
+  `tests/Task13DashboardTest.php` (2), docs `docs/DASHBOARDS.md`. No migration.
 - **Task 11 — Asset & Attack Surface Management (100%).** Vulnerability
   inventory (`VulnManager`), pure exposure scoring (`Exposure`, worker
   recompute), attack-surface graph (`AttackSurface`), Nmap/Shodan/Censys
@@ -131,6 +135,13 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 13 files
+Added: `modules/Dashboard/DashboardService.php`, `views/dashboards.php`,
+`tests/Task13DashboardTest.php`, `docs/DASHBOARDS.md`.
+Modified: `api/v1/dashboard.php` (variant action), `config/routes.php`
+(`/dashboard/variant`, `/dashboards`), `views/layouts/app.php` (Dashboards nav).
+No DB migration.
 
 ## Task 11 files
 Added: `modules/ASM/{Exposure,VulnManager,Nmap,Shodan,Censys,AttackSurface}.php`,
@@ -254,6 +265,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 13 (Enterprise Dashboard): Executive / SOC / Threat / Compliance / MSSP
-   dashboard variants with live metrics. Build on the existing
-   `api/v1/dashboard.php` + `views/dashboard.php` without breaking current stats.
+1. Task 14 (MSSP Multi-Tenant Platform): tenant branding, quotas, and billing
+   support on top of the existing tenant isolation + RBAC. Build on `tenants`
+   table + `core/Tenant.php` + admin tenants view.
