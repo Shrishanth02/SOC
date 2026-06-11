@@ -5,6 +5,34 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 3 (Correlation Engine 2.0)
+
+#### Added
+- `migrations/0003_task3_correlation.sql` — `attack_chains`,
+  `entity_relationships`, `campaigns`, `campaign_members`, `threat_actors`,
+  `actor_sightings`. Additive.
+- `Modules\Detection\KillChain` — ATT&CK-chain detection (ordered tactic
+  subsequence per pivot entity) with attack-story generation.
+- `Modules\Detection\EntityGraph` — co-occurrence relationship graph + pivot.
+- `Modules\Detection\CampaignDetector` — union-find clustering of alerts that
+  share infrastructure into campaigns.
+- `Modules\Detection\ThreatActorTracker` — match alerts to actor profiles and
+  record sightings (no fabricated indicators).
+- `api/v1/correlation.php` + routes: chains, graph, campaigns, actors,
+  sightings, recompute.
+- `views/correlation.php` — Attack Stories / Campaigns / Threat Actors / Entity
+  Graph console; Correlation nav entry.
+- `tests/Task3CorrelationTest.php` (4) and `docs/CORRELATION-ENGINE.md`.
+
+#### Changed
+- `modules/Detection/Correlation.php` — `run()` now also drives the four new
+  correlation stages per tenant, each guarded (no impact on existing event
+  correlation or unmigrated installs).
+
+#### Compatibility / rollback
+- Additive migration; no API/route/column removed. Rollback: drop migration
+  `0003` tables — the new stages no-op gracefully.
+
 ### 2026-06-11 — Task 2 (Detection Engine 2.0)
 
 #### Added

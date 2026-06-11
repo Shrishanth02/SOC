@@ -13,7 +13,7 @@ Last assessed: 2026-06-11
 | 0 | Preserve Existing Functionality (mandatory, ongoing) | Active guardrail | n/a |
 | 1 | Enterprise Authentication & Session Security | ✅ Complete | 100% |
 | 2 | Detection Engine 2.0 | ✅ Complete | 100% |
-| 3 | Correlation Engine 2.0 | Partial | 35% |
+| 3 | Correlation Engine 2.0 | ✅ Complete | 100% |
 | 4 | UEBA 2.0 | Partial | 30% |
 | 5 | OpenSearch Security Data Lake | Not started (infra) | 10% |
 | 6 | Endpoint Agent 2.0 | Partial | 25% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~44%** (weighted average of application-side scope).
+**Overall project completion: ~48%** (weighted average of application-side scope).
 
 ---
 
@@ -77,10 +77,16 @@ detection and evaluation-time prerequisite gating (`DependencyManager` +
 (`Modules\Detection\Coverage`, `/detections/coverage`). Migration `0002`,
 tests in `tests/Task2DetectionTest.php`, docs `docs/DETECTION-ENGINE.md`.
 
-### Task 3 — Correlation Engine 2.0 — 35%
-Present: `Modules\Detection\Correlation` (multi-stage, time-windowed).
-Remaining: explicit kill-chain / ATT&CK-chain models, entity relationship graph,
-campaign detection, threat-actor tracking, real-time attack-story generation.
+### Task 3 — Correlation Engine 2.0 — ✅ 100% Complete
+Baseline: `Modules\Detection\Correlation` (multi-stage event patterns).
+Delivered: kill-chain / ATT&CK-chain detection with attack-story generation
+(`KillChain` + `attack_chains`), entity relationship graph (`EntityGraph` +
+`entity_relationships`, pivot API), campaign detection via union-find
+clustering (`CampaignDetector` + `campaigns`/`campaign_members`), threat-actor
+tracking with sightings (`ThreatActorTracker` + `threat_actors`/
+`actor_sightings`), `/correlation` UI (stories, campaigns, actors, graph
+pivot), correlation API, worker integration. Migration `0003`, tests in
+`tests/Task3CorrelationTest.php`, docs `docs/CORRELATION-ENGINE.md`.
 
 ### Task 4 — UEBA 2.0 — 30%
 Present: rolling mean/stddev baselines per entity+feature, z-score anomaly.

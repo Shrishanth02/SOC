@@ -51,6 +51,14 @@ final class Correlation
         foreach (self::PATTERNS as $p) {
             $fired += self::evaluate($tenantId, $p);
         }
+
+        // Correlation Engine 2.0 (Task 3). Each stage is guarded so a missing
+        // migration 0003 or a transient error never breaks event correlation.
+        try { KillChain::detect($tenantId); }          catch (\Throwable $e) { \Spectranox\Core\Logger::warn('killchain_failed', ['err' => $e->getMessage()]); }
+        try { EntityGraph::rebuild($tenantId); }        catch (\Throwable $e) { \Spectranox\Core\Logger::warn('entitygraph_failed', ['err' => $e->getMessage()]); }
+        try { CampaignDetector::detect($tenantId); }    catch (\Throwable $e) { \Spectranox\Core\Logger::warn('campaign_failed', ['err' => $e->getMessage()]); }
+        try { ThreatActorTracker::track($tenantId); }   catch (\Throwable $e) { \Spectranox\Core\Logger::warn('actor_track_failed', ['err' => $e->getMessage()]); }
+
         return $fired;
     }
 

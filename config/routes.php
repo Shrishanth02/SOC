@@ -38,6 +38,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/cases',                  'views/cases/index.php');
     $r->get('/cases/{id}',             'views/cases/show.php');
     $r->get('/hunt',                   'views/hunt.php');
+    $r->get('/correlation',            'views/correlation.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
@@ -120,6 +121,17 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->post('/hunt',                  'api/v1/hunt.php');
     $r->get('/hunt/stream',            'api/v1/hunt.php?action=stream');
+
+    // Correlation Engine 2.0 (Task 3)
+    $r->get('/correlation/chains',         'api/v1/correlation.php?action=chains');
+    $r->get('/correlation/chains/{id}',    'api/v1/correlation.php?action=chain');
+    $r->get('/correlation/graph',          'api/v1/correlation.php?action=graph');
+    $r->get('/correlation/campaigns',      'api/v1/correlation.php?action=campaigns');
+    $r->get('/correlation/campaigns/{id}', 'api/v1/correlation.php?action=campaign');
+    $r->get('/correlation/actors',         'api/v1/correlation.php?action=actors');
+    $r->post('/correlation/actors',        'api/v1/correlation.php?action=actors');
+    $r->get('/correlation/actors/{id}/sightings', 'api/v1/correlation.php?action=actor_sightings');
+    $r->post('/correlation/recompute',     'api/v1/correlation.php?action=recompute');
 
     $r->get('/assets',                 'api/v1/assets.php');
     $r->get('/assets/{id}',            'api/v1/assets.php?action=show');

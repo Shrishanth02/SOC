@@ -9,9 +9,14 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 3 — Correlation Engine 2.0** (starting). Tasks 1–2 are 100% complete.
+**Task 4 — UEBA 2.0** (starting). Tasks 1–3 are 100% complete.
 
 ## Completed tasks
+- **Task 3 — Correlation Engine 2.0 (100%).** Kill-chain/ATT&CK-chain attack
+  stories (`KillChain`), entity relationship graph (`EntityGraph`), campaign
+  detection (`CampaignDetector`), threat-actor tracking (`ThreatActorTracker`),
+  `/correlation` UI + API, worker integration. Migration `0003`, tests
+  `tests/Task3CorrelationTest.php` (4), docs `docs/CORRELATION-ENGINE.md`.
 - **Task 2 — Detection Engine 2.0 (100%).** Simulation/shadow mode
   (`detection_simulations`), rule versioning (`detection_versions`), testing
   framework (`RuleTester` + `detection_tests`), dependency management with
@@ -82,6 +87,16 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 3 files
+Added: `modules/Detection/{KillChain,EntityGraph,CampaignDetector,
+ThreatActorTracker}.php`, `api/v1/correlation.php`, `views/correlation.php`,
+`migrations/0003_*.sql`, `tests/Task3CorrelationTest.php`,
+`docs/CORRELATION-ENGINE.md`.
+Modified: `modules/Detection/Correlation.php` (runs the four new stages,
+guarded), `config/routes.php`, `views/layouts/app.php` (Correlation nav).
+Migration `0003`: `attack_chains`, `entity_relationships`, `campaigns`,
+`campaign_members`, `threat_actors`, `actor_sightings`.
+
 ## Task 2 files
 Added: `modules/Detection/{RuleTester,PerformanceScorer,Coverage,
 DependencyManager}.php`, `views/detections/coverage.php`,
@@ -123,8 +138,7 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 3 (Correlation Engine 2.0): multi-stage / kill-chain & ATT&CK-chain
-   correlation, cross-data-source correlation, entity relationship graph,
-   campaign detection, threat-actor tracking, real-time attack-story
-   generation. Build on existing `Modules\Detection\Correlation` without
-   breaking current correlation behavior.
+1. Task 4 (UEBA 2.0): advanced behavioral analytics — Isolation Forest, DBSCAN,
+   time-series anomaly detection, peer-group analysis, account-takeover and
+   insider-threat detectors, adaptive scoring. Build on existing
+   `Modules\UEBA\{Baseline,Anomaly}` without breaking current z-score scoring.
