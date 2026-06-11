@@ -109,6 +109,9 @@ Default seeded admin: `admin@spectranox.local` / displayed once on seed.
 | EDR | Linux auditd / privilege-escalation / eBPF collectors | ✓ |
 | SOAR | Playbook DAG engine | ✓ |
 | SOAR | Built-in actions (block_ip, email, slack, isolate_host, ai_summarize, enrich) | ✓ |
+| SOAR | Visual playbook builder (action palette, step config, reorder) | ✓ |
+| SOAR | Response: isolate endpoint, kill process, quarantine file, disable user | ✓ |
+| SOAR | Ticketing: Jira + ServiceNow connectors | ✓ |
 | SOAR | Triggered automatically from alerts | ✓ |
 | TI | AbuseIPDB / VirusTotal / OTX / GreyNoise / CIRCL integration | ✓ |
 | TI | MISP + OpenCTI connectors, STIX 2.x parser, TAXII 2.1 client | ✓ |

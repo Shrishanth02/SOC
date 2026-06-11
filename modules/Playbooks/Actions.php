@@ -6,6 +6,7 @@ namespace Spectranox\Modules\Playbooks;
 use Spectranox\Core\{DB, Ulid, Webhook, Mail, AI, Audit, Logger};
 use Spectranox\Modules\Intel\{AbuseIPDB, VirusTotal, OTX};
 use Spectranox\Modules\EDR\CommandQueue;
+use Spectranox\Modules\Ticketing\{Jira, ServiceNow};
 
 /**
  * Playbook actions library. Add new actions by adding a method.
@@ -122,6 +123,53 @@ final class Actions
         return ['command_id' => $cmdId];
     }
 
+    /** Roadmap "Isolate endpoint" — alias of isolate_host for builder clarity. */
+    public static function a_isolate_endpoint(array $i, array $ctx): array
+    {
+        return self::a_isolate_host($i, $ctx);
+    }
+
+    public static function a_quarantine_file(array $i, array $ctx): array
+    {
+        $assetId = $i['asset_id'] ?? null;
+        $tid = $ctx['alert']['tenant_id'] ?? ($i['tenant_id'] ?? null);
+        $path = $i['path'] ?? ($i['file_path'] ?? null);
+        if (!$assetId || !$tid || !$path) return ['error' => 'missing_args'];
+        $cmdId = CommandQueue::queue($tid, $assetId, 'quarantine_file', ['path' => $path, 'sha256' => $i['sha256'] ?? null]);
+        Audit::log('response.file_quarantined', 'file', $path, 'success', ['asset' => $assetId]);
+        return ['command_id' => $cmdId];
+    }
+
+    /** Disable a user account in the platform's own user store (tenant-scoped). */
+    public static function a_disable_user(array $i, array $ctx): array
+    {
+        $tid = $ctx['alert']['tenant_id'] ?? ($i['tenant_id'] ?? null);
+        $username = $i['username'] ?? ($i['user_name'] ?? null);
+        if (!$tid || !$username) return ['error' => 'missing_args'];
+        $n = DB::run(
+            "UPDATE users SET status='disabled' WHERE tenant_id=:t AND (username=:u OR email=:u) AND status<>'disabled'",
+            ['t' => $tid, 'u' => $username]
+        )->rowCount();
+        Audit::log('response.user_disabled', 'user', $username, $n > 0 ? 'success' : 'failure', ['reason' => $i['reason'] ?? 'playbook']);
+        return ['disabled' => $n > 0, 'matched' => $n];
+    }
+
+    // ---------- TICKETING ----------
+    public static function a_create_ticket(array $i, array $ctx): array
+    {
+        $alert = $ctx['alert'] ?? [];
+        $system = strtolower((string)($i['system'] ?? 'jira'));
+        $summary = $i['summary'] ?? ($alert['title'] ?? 'Spectranox alert');
+        $description = $i['description'] ?? json_encode($alert, JSON_PRETTY_PRINT);
+        $severity = $i['severity'] ?? ($alert['severity'] ?? 'MEDIUM');
+        $config = $i['config'] ?? [];
+
+        if ($system === 'servicenow') {
+            return ServiceNow::create($config, $summary, $description, $severity);
+        }
+        return Jira::create($config, $summary, $description, $i['issue_type'] ?? 'Task');
+    }
+
     // ---------- NOTIFICATIONS ----------
     public static function a_notify_slack(array $i): array
     {
@@ -190,5 +238,43 @@ final class Actions
             'context'    => $i['context']    ?? null,
         ]);
         return ['ioc_id' => $id];
+    }
+
+    /**
+     * Machine-readable catalog of available actions for the visual playbook
+     * builder: id, label, category, and declared inputs (name + whether the
+     * value typically comes from the alert context). Derived so it can never
+     * drift from the implemented `a_*` methods.
+     * @return array<int,array>
+     */
+    public static function catalog(): array
+    {
+        $meta = [
+            'enrich_ip'      => ['Enrich IP', 'enrichment', ['ip']],
+            'enrich_hash'    => ['Enrich hash', 'enrichment', ['hash']],
+            'enrich_url'     => ['Enrich URL', 'enrichment', ['url']],
+            'ai_summarize'   => ['AI summarize alert', 'ai', []],
+            'ai_triage'      => ['AI triage alert', 'ai', []],
+            'block_ip'       => ['Block IP', 'response', ['ip', 'ttl_minutes', 'reason']],
+            'unblock_ip'     => ['Unblock IP', 'response', ['ip']],
+            'isolate_endpoint' => ['Isolate endpoint', 'response', ['asset_id', 'reason']],
+            'kill_process'   => ['Kill process', 'response', ['asset_id', 'pid']],
+            'quarantine_file'=> ['Quarantine file', 'response', ['asset_id', 'path', 'sha256']],
+            'disable_user'   => ['Disable user', 'response', ['username', 'reason']],
+            'create_ticket'  => ['Create ticket (Jira/ServiceNow)', 'ticketing', ['system', 'summary', 'description', 'severity']],
+            'notify_slack'   => ['Notify Slack', 'notification', ['webhook', 'message']],
+            'notify_teams'   => ['Notify Teams', 'notification', ['webhook', 'title', 'message']],
+            'notify_email'   => ['Notify email', 'notification', ['to', 'subject', 'message']],
+            'notify_webhook' => ['Notify webhook', 'notification', ['url', 'payload']],
+            'open_case'      => ['Open case', 'case', ['title', 'severity', 'description']],
+            'close_alert'    => ['Close alert', 'case', ['reason']],
+            'add_ioc'        => ['Add IOC', 'case', ['kind', 'value', 'confidence', 'severity']],
+        ];
+        $out = [];
+        foreach ($meta as $id => [$label, $category, $inputs]) {
+            if (!method_exists(self::class, 'a_' . $id)) continue;
+            $out[] = ['id' => $id, 'label' => $label, 'category' => $category, 'inputs' => $inputs];
+        }
+        return $out;
     }
 }

@@ -5,6 +5,24 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 9 (SOAR Enterprise)
+
+#### Added
+- Visual playbook builder in `views/playbooks.php` — action palette (from the
+  catalog), step configuration with `${alert.…}` interpolation hints, reorder,
+  stop-on-failure, and a trigger/severity filter; emits the engine's `graph_json`.
+- New response actions in `Modules\Playbooks\Actions`: `isolate_endpoint`,
+  `quarantine_file`, `disable_user` (platform user store, audited), and
+  `create_ticket`; plus `Actions::catalog()` (palette source of truth).
+- `Modules\Ticketing\Jira` (REST v3) and `Modules\Ticketing\ServiceNow`
+  (Table API) connectors with pure, tested payload builders.
+- Playbook API: `catalog`, `show`, `update` (PUT), `toggle`, `delete`; routes.
+- `tests/Task9SoarTest.php` (3), `docs/SOAR.md`.
+
+#### Compatibility
+- No DB migration; the engine, existing playbooks, and the alert trigger are
+  unchanged. New actions are additive; no route removed.
+
 ### 2026-06-11 — Task 8 (Threat Hunting Platform)
 
 #### Added

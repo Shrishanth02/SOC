@@ -119,7 +119,12 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/intel/feeds/{id}/run',  'api/v1/intel.php?action=run_feed');
 
     $r->get('/playbooks',              'api/v1/playbooks.php');
+    $r->get('/playbooks/catalog',      'api/v1/playbooks.php?action=catalog');
     $r->post('/playbooks',             'api/v1/playbooks.php?action=create');
+    $r->get('/playbooks/{id}',         'api/v1/playbooks.php?action=show');
+    $r->put('/playbooks/{id}',         'api/v1/playbooks.php?action=update');
+    $r->post('/playbooks/{id}/toggle', 'api/v1/playbooks.php?action=toggle');
+    $r->delete('/playbooks/{id}',      'api/v1/playbooks.php?action=delete');
     $r->post('/playbooks/{id}/run',    'api/v1/playbooks.php?action=run');
 
     $r->post('/hunt',                  'api/v1/hunt.php');

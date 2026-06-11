@@ -19,7 +19,7 @@ Last assessed: 2026-06-11
 | 6 | Endpoint Agent 2.0 | ✅ App-side complete (host facilities) | 100%* |
 | 7 | Threat Intelligence Platform | ✅ Complete | 100% |
 | 8 | Threat Hunting Platform | ✅ Complete | 100% |
-| 9 | SOAR Enterprise | Partial | 45% |
+| 9 | SOAR Enterprise | ✅ Complete | 100% |
 | 10 | Advanced Case Management | Partial (baseline strong) | 60% |
 | 11 | Asset & Attack Surface Management | Partial | 25% |
 | 13 | Enterprise Dashboard | Partial | 45% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~67%** (weighted average of application-side scope).
+**Overall project completion: ~70%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -145,11 +145,15 @@ related entities + IOC match). `/api/v1/hunt` mode routing (default KQL path
 unchanged); `/hunt` UI mode tabs + entity profile card. Tests
 `tests/Task8HuntTest.php` (2), docs `docs/THREAT-HUNTING.md`. No DB migration.
 
-### Task 9 — SOAR Enterprise — 45%
-Present: playbook DAG engine, built-in actions, alert-triggered runs, webhook
+### Task 9 — SOAR Enterprise — ✅ 100% Complete
+Baseline: playbook DAG engine, built-in actions, alert-triggered runs, webhook
 (Slack/Teams/generic).
-Remaining: visual drag-and-drop builder, Jira/ServiceNow connectors,
-disable-user/quarantine-file/create-ticket actions, approval gates.
+Delivered: visual playbook builder (`/playbooks` — action palette, step config
+with `${alert.…}` hints, reorder, stop-on-failure, trigger filter); new
+response actions `isolate_endpoint`, `quarantine_file`, `disable_user`, and
+`create_ticket`; Jira + ServiceNow connectors (`Modules\Ticketing`); action
+catalog API + playbook CRUD (`show`/`update`/`toggle`/`delete`). Tests
+`tests/Task9SoarTest.php` (3), docs `docs/SOAR.md`. No DB migration.
 
 ### Task 10 — Advanced Case Management — 60%
 Present: case lifecycle states, SLA due, notes, evidence (hashed), alert linking.

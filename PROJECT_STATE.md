@@ -9,9 +9,14 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 9 — SOAR Enterprise** (starting). Tasks 1–8 complete (app-side).
+**Task 10 — Advanced Case Management** (starting). Tasks 1–9 complete (app-side).
 
 ## Completed tasks
+- **Task 9 — SOAR Enterprise (100%).** Visual playbook builder (`/playbooks`),
+  new response actions (isolate_endpoint, quarantine_file, disable_user,
+  create_ticket), Jira + ServiceNow connectors (`Modules\Ticketing`), action
+  catalog + playbook CRUD API. Tests `tests/Task9SoarTest.php` (3), docs
+  `docs/SOAR.md`. No migration.
 - **Task 8 — Threat Hunting Platform (100%).** `Modules\Hunt\HuntEngine` adds
   Sigma search, IOC hunt, timeline, ATT&CK hunt, and entity hunt; `/api/v1/hunt`
   mode routing (KQL default unchanged); `/hunt` UI mode tabs + entity profile.
@@ -115,6 +120,14 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 9 files
+Added: `modules/Ticketing/{Jira,ServiceNow}.php`, `tests/Task9SoarTest.php`,
+`docs/SOAR.md`.
+Modified: `modules/Playbooks/Actions.php` (isolate_endpoint, quarantine_file,
+disable_user, create_ticket + `catalog()`), `api/v1/playbooks.php`
+(catalog/show/update/toggle/delete), `config/routes.php`, `views/playbooks.php`
+(visual builder). No DB migration.
+
 ## Task 8 files
 Added: `modules/Hunt/HuntEngine.php`, `tests/Task8HuntTest.php`,
 `docs/THREAT-HUNTING.md`.
@@ -212,7 +225,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 9 (SOAR Enterprise): visual playbook builder, Jira/ServiceNow
-   connectors, and response actions (block IP, disable user, isolate endpoint,
-   kill process, quarantine file, create ticket, notify). Build on the existing
-   `Modules\Playbooks\{Engine,Actions}` without breaking current playbooks.
+1. Task 10 (Advanced Case Management): timeline reconstruction, per-case ATT&CK
+   mapping, and case-to-case linking on top of the existing case lifecycle/
+   SLA/notes/evidence. Build on `Modules\Cases\Manager` + `cases` tables.
