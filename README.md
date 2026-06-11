@@ -117,6 +117,12 @@ Default seeded admin: `admin@spectranox.local` / displayed once on seed.
 | AI | Per-tenant daily budget enforcement | ✓ |
 | Cases | Lifecycle states, SLA, notes, evidence, alert linking | ✓ |
 | Auth | Argon2id passwords, TOTP MFA, RBAC, JWT for API | ✓ |
+| Auth | WebAuthn / passkeys (ES256/RS256 verification) | ✓ |
+| Auth | Risk-based auth: GeoIP anomaly + impossible-travel step-up/deny | ✓ |
+| Auth | Server-side session registry: concurrent-session control + revocation | ✓ |
+| Auth | Session hijack detection (device-fingerprint + IP binding) | ✓ |
+| Auth | Refresh-token rotation with reuse detection | ✓ |
+| Auth | JWT signing-key rotation (kid-based, env fallback) | ✓ |
 | Multi-tenant | Server-side scope enforcement, per-tenant data + settings | ✓ |
 | Audit | Append-only signed audit log of every privileged action | ✓ |
 | Compliance | Exports for SOC2/ISO/GDPR/HIPAA/PCI evidence | ✓ |

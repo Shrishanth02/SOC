@@ -27,6 +27,24 @@ switch ($action) {
         echo json_encode(['data' => DB::all("SELECT id, occurred_at, actor_type, actor_label, action, resource_type, resource_id, ip_address, result FROM audit_log WHERE tenant_id=:t OR tenant_id IS NULL ORDER BY id DESC LIMIT 500", ['t' => $tid])]);
         return;
 
+    case 'login_history':
+        // Security event auditing UI (Task 1): authentication outcomes + risk.
+        Auth::require('admin.audit.read');
+        $uid = trim((string)($_GET['user'] ?? ''));
+        $w = $isSuper ? '1=1' : '(lh.tenant_id = :t OR lh.tenant_id IS NULL)';
+        $p = $isSuper ? [] : ['t' => $tid];
+        if ($uid !== '') { $w .= ' AND lh.user_id = :u'; $p['u'] = $uid; }
+        $rows = DB::all(
+            "SELECT lh.id, lh.occurred_at, lh.username, lh.user_id, lh.ip_address, lh.user_agent,
+                    lh.geo_cc, lh.geo_country, lh.risk_score, lh.risk_factors, lh.outcome,
+                    u.email AS user_email
+               FROM login_history lh
+               LEFT JOIN users u ON u.id = lh.user_id
+              WHERE $w ORDER BY lh.id DESC LIMIT 500", $p
+        );
+        echo json_encode(['data' => $rows]);
+        return;
+
     case 'users':
         Auth::require('admin.users');
         echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);

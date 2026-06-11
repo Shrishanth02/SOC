@@ -43,6 +43,43 @@ ob_start();
   </button>
 </form>
 
+<div id="passkeyError" class="mt-3 hidden px-3 py-2 rounded bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs text-center"></div>
+<button type="button" id="passkeyBtn" onclick="signInWithPasskey()"
+        class="mt-3 w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-semibold py-2.5 rounded-lg text-sm">
+  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 7a4 4 0 11-7.999.001A4 4 0 0115 7z"/><path d="M11 11l-7 7v4h4l1-1v-2h2v-2h2l3-3"/></svg>
+  Sign in with a passkey
+</button>
+<script>
+(function(){ var b=document.getElementById('passkeyBtn'); if(b && !window.PublicKeyCredential) b.style.display='none'; })();
+function b64urlToBuf(s){ s=s.replace(/-/g,'+').replace(/_/g,'/'); var pad=s.length%4; if(pad)s+='='.repeat(4-pad); var bin=atob(s),buf=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i); return buf.buffer; }
+function bufToB64url(buf){ var bytes=new Uint8Array(buf),bin=''; for(var i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]); return btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+async function signInWithPasskey(){
+  var errEl=document.getElementById('passkeyError'); errEl.classList.add('hidden');
+  try{
+    var username=(document.querySelector('input[name=username]')||{}).value||'';
+    var optsRes=await fetch('/api/v1/webauthn/auth/options',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({username:username})});
+    if(!optsRes.ok){ throw new Error('Could not start passkey sign-in.'); }
+    var opts=await optsRes.json();
+    opts.challenge=b64urlToBuf(opts.challenge);
+    (opts.allowCredentials||[]).forEach(function(c){ c.id=b64urlToBuf(c.id); });
+    var assertion=await navigator.credentials.get({publicKey:opts});
+    var payload={ credential:{
+      id:assertion.id, rawId:bufToB64url(assertion.rawId), type:assertion.type,
+      response:{
+        clientDataJSON:bufToB64url(assertion.response.clientDataJSON),
+        authenticatorData:bufToB64url(assertion.response.authenticatorData),
+        signature:bufToB64url(assertion.response.signature),
+        userHandle:assertion.response.userHandle?bufToB64url(assertion.response.userHandle):null
+      }
+    }};
+    var vr=await fetch('/api/v1/webauthn/auth/verify',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(payload)});
+    var j=await vr.json();
+    if(vr.ok&&j.ok){ window.location=j.redirect||'/dashboard'; }
+    else { errEl.textContent='Passkey sign-in failed. Try your password instead.'; errEl.classList.remove('hidden'); }
+  }catch(e){ if(e&&e.name==='NotAllowedError')return; errEl.textContent=(e&&e.message)||'Passkey sign-in failed.'; errEl.classList.remove('hidden'); }
+}
+</script>
+
 <?php if ($anySso): ?>
   <div class="flex items-center gap-3 my-5">
     <div class="flex-1 h-px bg-slate-800"></div>

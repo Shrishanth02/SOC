@@ -20,6 +20,12 @@ $router->get('/logout',                'api/auth.php?action=logout');
 $router->get('/mfa',                   'views/auth/mfa.php');
 $router->post('/mfa/verify',           'api/auth.php?action=verify_mfa');
 
+// ---------- WebAuthn / passkey authentication (pre-auth ceremonies) ----------
+$router->post('/api/v1/webauthn/auth/options', 'api/v1/webauthn.php?action=auth_options');
+$router->post('/api/v1/webauthn/auth/verify',  'api/v1/webauthn.php?action=auth_verify');
+// ---------- Token refresh (rotation) ----------
+$router->post('/api/v1/auth/refresh',          'api/auth.php?action=refresh');
+
 // ---------- Authenticated UI ----------
 $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/',                       'views/dashboard.php');
@@ -49,6 +55,8 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/admin/settings',         'views/admin/settings.php');
     $r->get('/admin/api-keys',         'views/admin/api_keys.php');
     $r->get('/ai',                     'views/ai.php');
+    $r->get('/security',               'views/security.php');
+    $r->get('/admin/login-history',    'views/admin/login_history.php');
 });
 
 // ---------- API v1 ----------
@@ -106,6 +114,22 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->get('/dashboard/stats',        'api/v1/dashboard.php?action=stats');
     $r->get('/dashboard/stream',       'api/v1/dashboard.php?action=stream');
+
+    // Session management (Task 1) — manage your own active sessions
+    $r->get('/sessions',               'api/v1/sessions.php');
+    $r->post('/sessions/{id}/revoke',  'api/v1/sessions.php?action=revoke');
+    $r->post('/sessions/revoke-others','api/v1/sessions.php?action=revoke_others');
+
+    $r->get('/sessions/history',       'api/v1/sessions.php?action=history');
+
+    // WebAuthn / passkey registration + management (Task 1) — active session
+    $r->post('/webauthn/register/options', 'api/v1/webauthn.php?action=register_options');
+    $r->post('/webauthn/register/verify',  'api/v1/webauthn.php?action=register_verify');
+    $r->get('/webauthn/credentials',          'api/v1/webauthn.php?action=list');
+    $r->post('/webauthn/credentials/{id}/delete', 'api/v1/webauthn.php?action=delete');
+
+    // Security event auditing (Task 1)
+    $r->get('/admin/login-history',    'api/v1/admin.php?action=login_history');
 
     // Phase 2/5 — MSSP fleet console, ATT&CK matrix, threat geography
     $r->get('/fleet',                  'api/v1/fleet.php');

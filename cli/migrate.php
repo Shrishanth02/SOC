@@ -37,4 +37,56 @@ foreach ($statements as $stmt) {
         echo "FAIL: " . substr($stmt, 0, 100) . "...\n  → " . $e->getMessage() . "\n";
     }
 }
-echo "Applied $ok statements, $fail failed.\n";
+echo "Applied $ok statements, $fail failed (schema.sql).\n";
+
+// ---- Numbered migrations under migrations/ ----
+// Idempotent: each file is recorded in schema_migrations once it succeeds.
+// Within a file, statements that fail with "duplicate column/key/table" are
+// tolerated so additive re-runs are safe.
+$pdo->exec("CREATE TABLE IF NOT EXISTS schema_migrations (
+  version    VARCHAR(190) NOT NULL PRIMARY KEY,
+  applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB");
+
+$migDir = BASE_PATH . '/migrations';
+$files = is_dir($migDir) ? glob($migDir . '/*.sql') : [];
+sort($files, SORT_STRING);
+
+$tolerable = ['Duplicate column', 'Duplicate key', 'already exists', 'Multiple primary key', 'check that column/key exists'];
+foreach ($files as $file) {
+    $version = basename($file, '.sql');
+    $done = DB::value("SELECT version FROM schema_migrations WHERE version = :v", ['v' => $version]);
+    if ($done !== null) { echo "SKIP $version (already applied)\n"; continue; }
+
+    $raw = (string)file_get_contents($file);
+    $mlines = preg_split('/\r?\n/', $raw);
+    $mclean = [];
+    foreach ($mlines as $ln) {
+        $t = ltrim($ln);
+        if ($t === '' || str_starts_with($t, '--')) continue;
+        $mclean[] = $ln;
+    }
+    $mstatements = preg_split('/;\s*(?=\n|$)/', implode("\n", $mclean));
+
+    $mok = 0; $mfail = 0;
+    foreach ($mstatements as $s) {
+        $s = trim($s);
+        if ($s === '') continue;
+        try { $pdo->exec($s); $mok++; }
+        catch (\PDOException $e) {
+            $msg = $e->getMessage();
+            $tol = false;
+            foreach ($tolerable as $needle) { if (stripos($msg, $needle) !== false) { $tol = true; break; } }
+            if ($tol) { $mok++; continue; }
+            $mfail++;
+            echo "  FAIL [$version]: " . substr($s, 0, 90) . "...\n    → $msg\n";
+        }
+    }
+    if ($mfail === 0) {
+        DB::run("INSERT INTO schema_migrations (version) VALUES (:v)", ['v' => $version]);
+        echo "OK   $version ($mok statements)\n";
+    } else {
+        echo "PARTIAL $version — not recorded; fix errors and re-run.\n";
+    }
+}
+echo "Migrations complete.\n";

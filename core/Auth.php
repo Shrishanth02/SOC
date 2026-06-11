@@ -14,6 +14,10 @@ final class Auth
 {
     private static ?array $user = null;
     private static ?array $apiKey = null;
+    private static ?array $lastRisk = null;
+
+    /** Risk assessment from the most recent attempt() call, for callers/UI. */
+    public static function lastRisk(): ?array { return self::$lastRisk; }
 
     public const ROLE_HIERARCHY = [
         'super_admin'   => 100,
@@ -94,16 +98,36 @@ final class Auth
         DB::run("UPDATE users SET failed_logins = 0, last_login_at = NOW(), last_login_ip = :ip WHERE id = :i",
                 ['i' => $user['id'], 'ip' => $ip]);
 
-        if ((int)$user['mfa_enabled'] === 1) {
+        // ---- Risk-based authentication (Task 1). Guarded: unmigrated installs
+        // (no login_history table) degrade gracefully to the legacy flow. ----
+        $risk = ['score' => 0.0, 'action' => 'allow', 'factors' => [], 'geo' => []];
+        try {
+            $risk = RiskEngine::assess($user, $ip);
+        } catch (\Throwable $e) {
+            Logger::error('risk_assess_failed', ['err' => $e->getMessage()]);
+        }
+        self::$lastRisk = $risk;
+
+        if ($risk['action'] === 'deny') {
+            try { RiskEngine::record($user, $usernameOrEmail, 'denied', $risk); } catch (\Throwable $e) {}
+            Audit::log('auth.login.risk_denied', 'user', $user['id'], 'denied', ['factors' => $risk['factors']]);
+            return ['ok' => false, 'error' => 'risk_denied'];
+        }
+
+        $stepUp = $risk['action'] === 'step_up';
+        if ((int)$user['mfa_enabled'] === 1 || (int)($user['mfa_enforced'] ?? 0) === 1 || ($stepUp && $user['mfa_secret'])) {
             self::startSession();
             $_SESSION['_pending_user'] = $user['id'];
             $_SESSION['_pending_at']   = time();
-            Audit::log('auth.login.mfa_required', 'user', $user['id'], 'success');
+            try { RiskEngine::record($user, $usernameOrEmail, 'mfa_required', $risk); } catch (\Throwable $e) {}
+            Audit::log('auth.login.mfa_required', 'user', $user['id'], 'success',
+                       $stepUp ? ['reason' => 'risk_step_up', 'factors' => $risk['factors']] : []);
             return ['ok' => true, 'mfa_required' => true];
         }
 
-        self::completeLogin($user);
-        Audit::log('auth.login.success', 'user', $user['id'], 'success');
+        self::completeLogin($user, (float)$risk['score'], false);
+        try { RiskEngine::record($user, $usernameOrEmail, 'success', $risk); } catch (\Throwable $e) {}
+        Audit::log('auth.login.success', 'user', $user['id'], 'success', ['risk' => $risk['score']]);
         return ['ok' => true, 'user' => $user];
     }
 
@@ -127,12 +151,22 @@ final class Auth
         }
 
         unset($_SESSION['_pending_user'], $_SESSION['_pending_at']);
-        self::completeLogin($user);
+        self::completeLogin($user, (float)(self::$lastRisk['score'] ?? 0), true);
+        try { RiskEngine::record($user, (string)($user['email'] ?? ''), 'success', self::$lastRisk ?? []); } catch (\Throwable $e) {}
         Audit::log('auth.mfa.verified', 'user', $user['id'], 'success');
         return true;
     }
 
-    private static function completeLogin(array $user): void
+    /**
+     * Public entry to establish an authenticated session for a user that has
+     * already proven identity by a non-password factor (e.g. WebAuthn passkey).
+     */
+    public static function startAuthenticatedSession(array $user, bool $mfaSatisfied = true): void
+    {
+        self::completeLogin($user, 0.0, $mfaSatisfied);
+    }
+
+    private static function completeLogin(array $user, float $risk = 0.0, bool $mfaSatisfied = false): void
     {
         self::startSession();
         session_regenerate_id(true);
@@ -143,6 +177,16 @@ final class Auth
         $_SESSION['issued_at'] = time();
         Tenant::set($user['tenant_id']);
         self::$user = $user;
+
+        // Register in the server-side session registry (Task 1). Guarded so
+        // unmigrated installs keep working with plain PHP sessions.
+        try {
+            $sid = SessionManager::start($user, $risk, $mfaSatisfied);
+            $max = (int)env('MAX_CONCURRENT_SESSIONS', '0');
+            if ($max > 0) SessionManager::enforceConcurrency($user['id'], $max, $sid);
+        } catch (\Throwable $e) {
+            Logger::error('session_register_failed', ['err' => $e->getMessage()]);
+        }
     }
 
     public static function check(): bool
@@ -159,6 +203,15 @@ final class Auth
 
         $u = DB::first("SELECT * FROM users WHERE id = :i AND status='active'", ['i' => $_SESSION['user_id']]);
         if (!$u) { self::logout(); return false; }
+
+        // Server-side session validity + hijack detection (Task 1). Guarded:
+        // legacy sessions with no registry row fail open inside validate().
+        try {
+            if (!SessionManager::validate()) { self::logout(); return false; }
+        } catch (\Throwable $e) {
+            Logger::error('session_validate_failed', ['err' => $e->getMessage()]);
+        }
+
         self::$user = $u;
         Tenant::set($u['tenant_id']);
         return true;
@@ -212,6 +265,11 @@ final class Auth
     {
         self::startSession();
         if (Auth::user()) Audit::log('auth.logout', 'user', Auth::user()['id'], 'success');
+        // Revoke the server-side session record (Task 1). Guarded for legacy.
+        try {
+            $sid = SessionManager::current();
+            if ($sid) SessionManager::revoke($sid, 'logout');
+        } catch (\Throwable $e) {}
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $p = session_get_cookie_params();
@@ -246,7 +304,7 @@ final class Auth
     }
 
     // ---------- JWT (HS256) ----------
-    public static function issueJwt(array $user, int $ttl = null): string
+    public static function issueJwt(array $user, ?int $ttl = null): string
     {
         $ttl ??= (int)env('JWT_TTL', '900');
         $now  = time();
@@ -264,10 +322,18 @@ final class Auth
 
     private static function signJwt(array $payload): string
     {
-        $secret = env('JWT_SECRET', '');
-        if (strlen($secret) < 32) throw new \RuntimeException('JWT_SECRET not set');
+        // Prefer a rotating DB-managed key (Task 1); fall back to JWT_SECRET.
+        try {
+            [$kid, $secret] = JwtKeys::signingKey();
+        } catch (\Throwable $e) {
+            $secret = env('JWT_SECRET', '');
+            $kid = 'env';
+        }
+        if (strlen($secret) < 32) throw new \RuntimeException('No usable JWT signing key');
         $b64 = fn(string $s) => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
-        $h   = $b64(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
+        $header = ['alg' => 'HS256', 'typ' => 'JWT'];
+        if ($kid !== 'env') $header['kid'] = $kid;
+        $h   = $b64(json_encode($header));
         $p   = $b64(json_encode($payload));
         $sig = $b64(hash_hmac('sha256', "$h.$p", $secret, true));
         return "$h.$p.$sig";
@@ -275,14 +341,23 @@ final class Auth
 
     public static function verifyJwt(string $token): ?array
     {
-        $secret = env('JWT_SECRET', '');
-        if (strlen($secret) < 32) return null;
         $parts = explode('.', $token);
         if (count($parts) !== 3) return null;
         [$h, $p, $sig] = $parts;
+
+        $header = json_decode((string)base64_decode(strtr($h, '-_', '+/')), true);
+        $kid = is_array($header) ? ($header['kid'] ?? null) : null;
+
+        // Resolve the verification secret from the kid (rotation-aware), with
+        // env fallback for legacy tokens that carry no kid.
+        $secret = null;
+        try { $secret = JwtKeys::verificationKey($kid); } catch (\Throwable $e) {}
+        if ($secret === null) $secret = env('JWT_SECRET', '');
+        if (strlen((string)$secret) < 32) return null;
+
         $expected = rtrim(strtr(base64_encode(hash_hmac('sha256', "$h.$p", $secret, true)), '+/', '-_'), '=');
         if (!hash_equals($expected, $sig)) return null;
-        $payload = json_decode(base64_decode(strtr($p, '-_', '+/')), true);
+        $payload = json_decode((string)base64_decode(strtr($p, '-_', '+/')), true);
         if (!is_array($payload) || ($payload['exp'] ?? 0) < time()) return null;
         return $payload;
     }

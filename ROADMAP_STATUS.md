@@ -1,0 +1,158 @@
+# Spectranox — Roadmap Status
+
+> Source of truth: `tasks.txt` (uploaded roadmap). This file tracks completion
+> of every roadmap task against the current codebase. Percentages reflect
+> *application-side* completion; infrastructure-dependent items (OpenSearch,
+> Kafka, eBPF, ETW, etc.) are scored on the architecture/integration code that
+> can exist in this repo, and flagged **Requires VPS/Container Infrastructure**.
+
+Last assessed: 2026-06-11
+
+| # | Task | Status | % |
+|---|------|--------|---|
+| 0 | Preserve Existing Functionality (mandatory, ongoing) | Active guardrail | n/a |
+| 1 | Enterprise Authentication & Session Security | ✅ Complete | 100% |
+| 2 | Detection Engine 2.0 | Partial (baseline strong) | 50% |
+| 3 | Correlation Engine 2.0 | Partial | 35% |
+| 4 | UEBA 2.0 | Partial | 30% |
+| 5 | OpenSearch Security Data Lake | Not started (infra) | 10% |
+| 6 | Endpoint Agent 2.0 | Partial | 25% |
+| 7 | Threat Intelligence Platform | Partial | 40% |
+| 8 | Threat Hunting Platform | Partial | 40% |
+| 9 | SOAR Enterprise | Partial | 45% |
+| 10 | Advanced Case Management | Partial (baseline strong) | 60% |
+| 11 | Asset & Attack Surface Management | Partial | 25% |
+| 13 | Enterprise Dashboard | Partial | 45% |
+| 14 | MSSP Multi-Tenant Platform | Partial | 50% |
+| 15 | Enterprise Integrations | Not started | 10% |
+| 16 | Security Hardening | Partial (baseline strong) | 55% |
+| 17 | Performance & Scale | Not started (infra) | 15% |
+| 18 | Compliance & Governance | Partial | 30% |
+| 19 | Documentation & README Modernization | Partial | 40% |
+
+> Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
+
+**Overall project completion: ~40%** (weighted average of application-side scope).
+
+---
+
+## Per-task detail
+
+### Task 1 — Enterprise Authentication & Session Security — ✅ 100% Complete
+Baseline (pre-existing): Argon2id password hashing, TOTP MFA + backup codes,
+HS256 JWT issuance/verification, session ID regeneration on login, hardened
+session cookies (HttpOnly/SameSite/Secure/strict-mode), per-IP login rate
+limiting, signed audit trail, account lockout on repeated failures.
+
+Delivered: device fingerprinting, server-side session registry with
+concurrent-session management + revocation, session hijacking detection
+(fingerprint/IP binding), refresh-token rotation with reuse detection, JWT
+signing-key rotation (kid-based, backward compatible with `JWT_SECRET`),
+GeoIP anomaly + impossible-travel detection, risk-based authentication engine,
+WebAuthn / passkey registration + assertion verification (ES256/RS256).
+
+UI delivered: self-service Account Security page (`/security`) — passkey
+add/remove via the browser WebAuthn API, active-session list + revoke /
+revoke-others, personal sign-in activity; passkey sign-in button on the login
+page; admin Security Events console (`/admin/login-history`) with risk factors.
+
+Tests: `tests/Task1AuthTest.php` (7/7 passing, 24 assertions) including an
+OpenSSL-verified ES256 COSE→PEM round-trip. Migration `0001`. Docs:
+`docs/SECURITY-AUTH.md`.
+
+Note: FIDO2 metadata attestation-chain validation remains intentionally out of
+scope (accepts `none`/`packed`); not required by the roadmap acceptance criteria.
+
+### Task 2 — Detection Engine 2.0 — 50%
+Present: Sigma parser+evaluator (no `eval`), `detections` table with versioning
+column, MITRE tactic/technique fields, status lifecycle
+(draft/shadow/production/retired → shadow == simulation mode), built-in rule
+library, fp_rate + hit_count for performance signal, rule editor view, CLI
+`test_sigma`.
+Remaining: rule dependency management, formal rule testing framework with
+fixtures, performance scoring dashboard, multi-source (cloud/email/db) packs,
+1000+ rule capacity validation, ATT&CK coverage dashboard wiring.
+
+### Task 3 — Correlation Engine 2.0 — 35%
+Present: `Modules\Detection\Correlation` (multi-stage, time-windowed).
+Remaining: explicit kill-chain / ATT&CK-chain models, entity relationship graph,
+campaign detection, threat-actor tracking, real-time attack-story generation.
+
+### Task 4 — UEBA 2.0 — 30%
+Present: rolling mean/stddev baselines per entity+feature, z-score anomaly.
+Remaining: Isolation Forest, DBSCAN, time-series anomaly, peer-group analysis,
+account-takeover + insider-threat detectors, adaptive scoring.
+
+### Task 5 — OpenSearch Security Data Lake — 10% (Requires VPS/Container Infrastructure)
+Present: ECS-lite events schema in MySQL; README documents a `Modules\Search`
+adapter seam.
+Remaining: OpenSearch client adapter, ILM/hot-warm-cold policies, retention,
+distributed search API. **Requires VPS/Container Infrastructure.**
+
+### Task 6 — Endpoint Agent 2.0 — 25%
+Present: cross-platform Python agent, command queue (isolate/kill/quarantine/…).
+Remaining: Windows ETW/Sysmon/registry/service/driver/PowerShell/WMI collectors;
+Linux auditd + eBPF telemetry; privilege-escalation detection.
+**eBPF/ETW collectors Require host-level deployment.**
+
+### Task 7 — Threat Intelligence Platform — 40%
+Present: AbuseIPDB/VirusTotal/OTX integrations, feed runner (STIX2/CSV/plain),
+`iocs` + `intel_feeds` tables.
+Remaining: MISP, OpenCTI, CIRCL, GreyNoise connectors; TAXII client/server;
+IOC aging/scoring/reputation pipeline.
+
+### Task 8 — Threat Hunting Platform — 40%
+Present: KQL-lite hunt endpoint + SSE stream + UI.
+Remaining: Sigma search, IOC hunt, timeline hunt, ATT&CK hunt, entity hunt.
+
+### Task 9 — SOAR Enterprise — 45%
+Present: playbook DAG engine, built-in actions, alert-triggered runs, webhook
+(Slack/Teams/generic).
+Remaining: visual drag-and-drop builder, Jira/ServiceNow connectors,
+disable-user/quarantine-file/create-ticket actions, approval gates.
+
+### Task 10 — Advanced Case Management — 60%
+Present: case lifecycle states, SLA due, notes, evidence (hashed), alert linking.
+Remaining: timeline reconstruction, per-case ATT&CK mapping, case-to-case linking.
+
+### Task 11 — Asset & Attack Surface Management — 25%
+Present: `assets` table + manager, criticality, tags, agent status.
+Remaining: vulnerability inventory, exposure scoring, attack-surface graph,
+Nmap/Shodan/Censys connectors, external attack-surface monitoring.
+
+### Task 13 — Enterprise Dashboard — 45%
+Present: dashboard stats + SSE stream, ATT&CK matrix endpoint, geo endpoint,
+fleet console.
+Remaining: Executive/SOC/Threat/Compliance/MSSP dashboard variants, sub-second
+refresh via WebSockets, threat maps polish.
+
+### Task 14 — MSSP Multi-Tenant Platform — 50%
+Present: server-side tenant scope, per-tenant data + RBAC, fleet view.
+Remaining: tenant branding, quotas, billing support, per-tenant data residency
+enforcement beyond the column.
+
+### Task 15 — Enterprise Integrations — 10%
+Present: TI vendor integrations only.
+Remaining: AWS/Azure/GCP/M365/Defender/CrowdStrike/Okta/Duo/Cisco/Palo Alto/
+Fortinet/Check Point connectors; unified ingestion framework.
+
+### Task 16 — Security Hardening — 55%
+Present: CSP/HSTS/XFO/Referrer-Policy, secure cookies, CSRF double-submit,
+prepared-only DB layer (SQLi-resistant), HTTPS enforcement, rate limiting.
+Remaining: SSRF protection layer, dependency scanning, secret detection in CI,
+supply-chain controls, formal OWASP Top 10 attestation.
+
+### Task 17 — Performance & Scale — 15% (Requires VPS/Container Infrastructure)
+Present: single cron worker dispatch loop.
+Remaining: event queue (Kafka / Redis Streams), worker clusters, distributed
+processing, horizontal scaling. **Requires VPS/Container Infrastructure.**
+
+### Task 18 — Compliance & Governance — 30%
+Present: compliance view, report generator, signed audit chain.
+Remaining: ISO 27001 / SOC2 / PCI DSS / HIPAA / NIST CSF control mappings,
+compliance reporting engine.
+
+### Task 19 — Documentation & README Modernization — 40%
+Present: README with capability matrix, INSTALL/API/HOSTINGER/CLIENT docs.
+Remaining: deployment/upgrade/architecture/security/runbook guides reflecting
+new features; per-feature examples; diagrams.

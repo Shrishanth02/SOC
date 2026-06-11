@@ -64,6 +64,7 @@ $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
         ['/admin/tenants',  'Clients',      'M3 21h18 M5 21V7l7-4 7 4v14 M9 9h.01 M9 13h.01 M9 17h.01 M15 9h.01 M15 13h.01 M15 17h.01'],
         ['/admin/api-keys', 'API Keys',     'M15 7a4 4 0 11-7.999 0A4 4 0 0115 7z M11 11l-7 7v4h4l1-1v-2h2v-2h2l3-3'],
         ['/admin/audit',    'Audit Log',    'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2'],
+        ['/admin/login-history', 'Security Events', 'M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z M9 12l2 2 4-4'],
         ['/admin/settings', 'Settings',     'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 003.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H22a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z'],
       ];
       $current = $_SERVER['REQUEST_URI'] ?? '/';
@@ -102,9 +103,14 @@ $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
           <div class="text-slate-300 font-semibold truncate"><?= htmlspecialchars($user['display_name'] ?? $user['email'] ?? '') ?></div>
           <div class="text-slate-500"><?= htmlspecialchars($role) ?></div>
         </div>
-        <a href="/logout" title="Sign out" class="text-slate-500 hover:text-red-400">
-          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-        </a>
+        <div class="flex items-center gap-2">
+          <a href="/security" title="Account security" class="text-slate-500 hover:text-cyan-300">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/></svg>
+          </a>
+          <a href="/logout" title="Sign out" class="text-slate-500 hover:text-red-400">
+            <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          </a>
+        </div>
       </div>
     </div>
   </aside>
