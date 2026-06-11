@@ -1,0 +1,63 @@
+[11-Jun-2026 08:55:32 UTC] PHP Deprecated:  Spectranox\Core\Auth::issueJwt(): Implicitly marking parameter $ttl as nullable is deprecated, the explicit nullable type must be used instead in C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Auth.php on line 307
+[11-Jun-2026 08:55:32 UTC] PHP Deprecated:  Method ReflectionMethod::setAccessible() is deprecated since 8.5, as it has no effect since PHP 8.1 in C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\tests\Task1AuthTest.php on line 20
+[11-Jun-2026 08:55:36 UTC] {"ts":"2026-06-11T08:55:36+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":32092}
+
+[11-Jun-2026 08:55:36 UTC] PHP Warning:  http_response_code(): Cannot set response code - headers already sent (output started at C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\tests\run.php:37) in C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\DB.php on line 48
+[11-Jun-2026 08:56:58 UTC] {"ts":"2026-06-11T08:56:58+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":27836}
+
+[11-Jun-2026 08:57:51 UTC] {"ts":"2026-06-11T08:57:51+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":33756}
+
+[11-Jun-2026 09:00:09 UTC] {"ts":"2026-06-11T09:00:09+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":3696}
+
+[11-Jun-2026 09:08:14 UTC] {"ts":"2026-06-11T09:08:14+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":30128}
+
+[11-Jun-2026 09:17:54 UTC] {"ts":"2026-06-11T09:17:54+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":17764}
+
+[11-Jun-2026 09:18:42 UTC] PHP Fatal error:  Uncaught Error: Call to undefined function Spectranox\Core\mb_strtolower() in C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Sigma.php:134
+Stack trace:
+#0 C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Sigma.php(111): Spectranox\Core\Sigma::valueMatches()
+#1 C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Sigma.php(75): Spectranox\Core\Sigma::fieldMatches()
+#2 C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Sigma.php(41): Spectranox\Core\Sigma::{closure:Spectranox\Core\Sigma::buildSelector():73}()
+#3 Command line code(10): Spectranox\Core\Sigma::{closure:Spectranox\Core\Sigma::compile():39}()
+#4 {main}
+  thrown in C:\Users\91809\Downloads\SpEctranox\.claude\worktrees\keen-mccarthy-fb96e9\core\Sigma.php on line 134
+[11-Jun-2026 09:19:38 UTC] {"ts":"2026-06-11T09:19:38+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":30404}
+
+[11-Jun-2026 09:26:48 UTC] {"ts":"2026-06-11T09:26:48+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":27560}
+
+[11-Jun-2026 09:33:33 UTC] {"ts":"2026-06-11T09:33:33+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":32472}
+
+[11-Jun-2026 09:38:48 UTC] {"ts":"2026-06-11T09:38:48+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":4928}
+
+[11-Jun-2026 09:42:13 UTC] {"ts":"2026-06-11T09:42:13+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":32616}
+
+[11-Jun-2026 10:01:29 UTC] {"ts":"2026-06-11T10:01:29+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":32792}
+
+[11-Jun-2026 10:17:26 UTC] {"ts":"2026-06-11T10:17:26+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":31140}
+
+[11-Jun-2026 10:27:44 UTC] {"ts":"2026-06-11T10:27:44+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":5652}
+
+[11-Jun-2026 10:31:33 UTC] {"ts":"2026-06-11T10:31:33+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":34032}
+
+[11-Jun-2026 10:41:37 UTC] {"ts":"2026-06-11T10:41:37+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":20312}
+
+[11-Jun-2026 10:42:40 UTC] {"ts":"2026-06-11T10:42:40+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":35372}
+
+[11-Jun-2026 10:49:25 UTC] {"ts":"2026-06-11T10:49:25+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":26696}
+
+[11-Jun-2026 10:58:16 UTC] {"ts":"2026-06-11T10:58:16+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":10696}
+
+[11-Jun-2026 11:05:38 UTC] {"ts":"2026-06-11T11:05:38+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":4064}
+
+[11-Jun-2026 11:10:27 UTC] {"ts":"2026-06-11T11:10:27+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":31128}
+
+[11-Jun-2026 11:17:38 UTC] {"ts":"2026-06-11T11:17:38+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":37732}
+
+[11-Jun-2026 11:21:38 UTC] {"ts":"2026-06-11T11:21:38+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":28488}
+
+[11-Jun-2026 11:29:04 UTC] {"ts":"2026-06-11T11:29:04+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":35100}
+
+[11-Jun-2026 11:32:33 UTC] {"ts":"2026-06-11T11:32:33+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":34908}
+
+[11-Jun-2026 11:38:33 UTC] {"ts":"2026-06-11T11:38:33+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":35864}
+
