@@ -5,6 +5,21 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 19 (Documentation & README Modernization)
+
+#### Added / Changed
+- Modernized `README.md` with all 24 required sections (overview → changelog),
+  an architecture diagram, a per-area docs index, and copy-paste API/install/
+  Docker examples reflecting every delivered task.
+- `docs/UPGRADING.md` — backup → migrate → verify → rollback procedure +
+  migration map + behavior-change notes.
+
+#### Milestone
+- **All 18 defined roadmap tasks (1–11, 13–19) are application-side complete.**
+  Infrastructure-dependent runtimes (OpenSearch, Redis/Kafka, ETW/eBPF) are
+  delivered application-side and flagged Requires VPS/Container Infrastructure /
+  host deployment. Test suite: 70 passing, 303 assertions.
+
 ### 2026-06-11 — Task 18 (Compliance & Governance)
 
 #### Added

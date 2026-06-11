@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 19 — Documentation & README Modernization** (final task). Tasks 1–11,
-13–18 complete (app-side). (Roadmap has no Task 12.)
+**ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
+(roadmap has no Task 12). Infrastructure-dependent runtimes (OpenSearch, Redis/
+Kafka, ETW/eBPF) are built application-side and marked Requires VPS/Container
+Infrastructure / host deployment. Overall ~95%.
 
 ## Completed tasks
+- **Task 19 — Documentation & README Modernization (100%).** Modernized README
+  with all 24 required sections + per-area docs index, `docs/UPGRADING.md`, and
+  17 per-feature docs. Every task ships its own doc.
 - **Task 18 — Compliance & Governance (100%).** Control mappings for ISO 27001/
   SOC 2/PCI DSS/HIPAA/NIST CSF (`Modules\Compliance\Frameworks`) + a reporting
   engine (`ReportEngine`) auto-assessing controls into met/partial/gap +
@@ -323,7 +328,8 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 19 (Documentation & README Modernization): final pass — modernize
-   README (overview, architecture, all feature areas, install/deploy/upgrade,
-   API examples), index the per-task docs, and a deployment/upgrade guide
-   reflecting all delivered tasks. This is the last roadmap task.
+All roadmap tasks (1–11, 13–19) are application-side complete. Recommended
+follow-ups for a production go-live (not roadmap items): run the full
+[DEPLOYMENT_TEST_PLAN.md](DEPLOYMENT_TEST_PLAN.md) against a real MySQL stack
+(migrations + DB-backed integration paths), exercise WebAuthn in a browser, and,
+for scale targets, stand up OpenSearch + Redis/Kafka and the worker cluster.
