@@ -9,6 +9,7 @@ if (!defined("BASE_PATH")) {
 use Spectranox\Core\{Auth, DB, Tenant, Csrf, Geo, Http\Request};
 use Spectranox\Modules\Assets\Manager as Assets;
 use Spectranox\Modules\EDR\CommandQueue;
+use Spectranox\Modules\ASM\{VulnManager, Exposure, AttackSurface, Nmap};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -102,6 +103,40 @@ switch ($action) {
         if ($cmd === 'isolate') Auth::require('agent.isolate');
         $cmdId = CommandQueue::queue($tid, (string)$id, $cmd, $d['args'] ?? []);
         echo json_encode(['command_id' => $cmdId, 'queued' => true]);
+        return;
+
+    // ---------- Task 11: ASM ----------
+    case 'vulnerabilities':
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            Auth::require('agent.command');
+            if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+            $d = $request->json();
+            $vid = VulnManager::add($tid, $d + ['asset_id' => $id]);
+            Exposure::recompute($tid, (string)$id);
+            echo json_encode(['ok' => true, 'id' => $vid]);
+            return;
+        }
+        echo json_encode(['data' => VulnManager::forAsset($tid, (string)$id), 'summary' => VulnManager::summary($tid)]);
+        return;
+
+    case 'exposure':
+        Auth::require('agent.command');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        echo json_encode(['ok' => true, 'recomputed' => Exposure::recomputeAll($tid)]);
+        return;
+
+    case 'attack_surface':
+        echo json_encode(AttackSurface::graph($tid));
+        return;
+
+    case 'import_scan':
+        Auth::require('agent.command');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $xml = (string)($d['nmap_xml'] ?? '');
+        if ($xml === '') { http_response_code(422); echo json_encode(['error' => 'nmap_xml_required']); return; }
+        $n = Nmap::import($tid, $xml, !empty($d['external_facing']));
+        echo json_encode(['ok' => true, 'assets' => $n]);
         return;
 }
 

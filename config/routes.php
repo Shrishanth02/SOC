@@ -41,6 +41,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/correlation',            'views/correlation.php');
     $r->get('/ueba',                   'views/ueba.php');
     $r->get('/datalake',               'views/datalake.php');
+    $r->get('/attack-surface',         'views/attacksurface.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
@@ -158,8 +159,14 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/correlation/recompute',     'api/v1/correlation.php?action=recompute');
 
     $r->get('/assets',                 'api/v1/assets.php');
+    // ASM (Task 11) — literals before {id}
+    $r->get('/assets/attack-surface',  'api/v1/assets.php?action=attack_surface');
+    $r->post('/assets/exposure',       'api/v1/assets.php?action=exposure');
+    $r->post('/assets/import-scan',    'api/v1/assets.php?action=import_scan');
     $r->get('/assets/{id}',            'api/v1/assets.php?action=show');
     $r->post('/assets/{id}/command',   'api/v1/assets.php?action=command');
+    $r->get('/assets/{id}/vulnerabilities',  'api/v1/assets.php?action=vulnerabilities');
+    $r->post('/assets/{id}/vulnerabilities', 'api/v1/assets.php?action=vulnerabilities');
 
     $r->get('/dashboard/stats',        'api/v1/dashboard.php?action=stats');
     $r->get('/dashboard/stream',       'api/v1/dashboard.php?action=stream');

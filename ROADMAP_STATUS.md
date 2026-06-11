@@ -21,7 +21,7 @@ Last assessed: 2026-06-11
 | 8 | Threat Hunting Platform | ✅ Complete | 100% |
 | 9 | SOAR Enterprise | ✅ Complete | 100% |
 | 10 | Advanced Case Management | ✅ Complete | 100% |
-| 11 | Asset & Attack Surface Management | Partial | 25% |
+| 11 | Asset & Attack Surface Management | ✅ Complete | 100% |
 | 13 | Enterprise Dashboard | Partial | 45% |
 | 14 | MSSP Multi-Tenant Platform | Partial | 50% |
 | 15 | Enterprise Integrations | Not started | 10% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~73%** (weighted average of application-side scope).
+**Overall project completion: ~76%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -164,10 +164,13 @@ events/notes/evidence; pure `mergeTimeline`), per-case ATT&CK mapping
 linked-cases panel. Migration `0006`, tests `tests/Task10CasesTest.php` (3),
 docs `docs/CASE-MANAGEMENT.md`.
 
-### Task 11 — Asset & Attack Surface Management — 25%
-Present: `assets` table + manager, criticality, tags, agent status.
-Remaining: vulnerability inventory, exposure scoring, attack-surface graph,
-Nmap/Shodan/Censys connectors, external attack-surface monitoring.
+### Task 11 — Asset & Attack Surface Management — ✅ 100% Complete
+Baseline: `assets` table + manager, criticality, tags, agent status.
+Delivered: vulnerability inventory (`VulnManager` + `vulnerabilities`), pure
+exposure scoring (`Exposure`, worker recompute), attack-surface graph
+(`AttackSurface`), and Nmap (pure XML parser) / Shodan / Censys connectors for
+external attack-surface monitoring; `/attack-surface` UI + ASM API. Migration
+`0007`, tests `tests/Task11AsmTest.php` (5), docs `docs/ASSET-ASM.md`.
 
 ### Task 13 — Enterprise Dashboard — 45%
 Present: dashboard stats + SSE stream, ATT&CK matrix endpoint, geo endpoint,

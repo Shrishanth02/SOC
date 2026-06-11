@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 11 — Asset & Attack Surface Management** (starting). Tasks 1–10 complete
-(app-side).
+**Task 13 — Enterprise Dashboard** (starting). Tasks 1–11 complete (app-side).
+(Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 11 — Asset & Attack Surface Management (100%).** Vulnerability
+  inventory (`VulnManager`), pure exposure scoring (`Exposure`, worker
+  recompute), attack-surface graph (`AttackSurface`), Nmap/Shodan/Censys
+  connectors; `/attack-surface` UI + ASM API. Migration `0007`, tests
+  `tests/Task11AsmTest.php` (5), docs `docs/ASSET-ASM.md`.
 - **Task 10 — Advanced Case Management (100%).** Timeline reconstruction
   (`Manager::timeline`/`mergeTimeline`), per-case ATT&CK mapping
   (`attackMapping` + `cases.mitre_techniques`), case-to-case linking
@@ -127,6 +132,15 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 11 files
+Added: `modules/ASM/{Exposure,VulnManager,Nmap,Shodan,Censys,AttackSurface}.php`,
+`views/attacksurface.php`, `migrations/0007_task11_asm.sql`,
+`tests/Task11AsmTest.php`, `docs/ASSET-ASM.md`.
+Modified: `api/v1/assets.php` (vulnerabilities/exposure/attack_surface/
+import_scan), `config/routes.php`, `cli/worker.php` (exposure recompute minute
+45), `views/layouts/app.php` (Attack Surface nav), `.env.example` (SHODAN/
+CENSYS keys). Migration `0007`: `vulnerabilities` + `assets` ASM columns.
+
 ## Task 10 files
 Added: `migrations/0006_task10_cases.sql`, `tests/Task10CasesTest.php`,
 `docs/CASE-MANAGEMENT.md`.
@@ -240,6 +254,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 11 (Asset & Attack Surface Management): vulnerability inventory,
-   exposure scoring, attack-surface graph, and Nmap/Shodan/Censys connectors on
-   top of the existing `assets` table + `Modules\Assets\Manager`.
+1. Task 13 (Enterprise Dashboard): Executive / SOC / Threat / Compliance / MSSP
+   dashboard variants with live metrics. Build on the existing
+   `api/v1/dashboard.php` + `views/dashboard.php` without breaking current stats.

@@ -86,6 +86,17 @@ try {
         try { $stats['ueba_scored'] = BehaviorScorer::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_score_failed', ['err' => $e->getMessage()]); }
         try { $stats['ueba_peer_groups'] = PeerGroup::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_peer_failed', ['err' => $e->getMessage()]); }
     }
+    // ASM: asset exposure recompute (Task 11), minute 45.
+    if ($minute === 45 && !expired($deadline)) {
+        try {
+            $exp = 0;
+            foreach (DB::all("SELECT id FROM tenants WHERE status='active'") as $t) {
+                $exp += \Spectranox\Modules\ASM\Exposure::recomputeAll($t['id']);
+                if (expired($deadline)) break;
+            }
+            $stats['exposure_scored'] = $exp;
+        } catch (\Throwable $e) { Logger::warn('exposure_recompute_failed', ['err' => $e->getMessage()]); }
+    }
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();
     }

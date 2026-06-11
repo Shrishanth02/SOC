@@ -5,6 +5,26 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 11 (Asset & Attack Surface Management)
+
+#### Added
+- `migrations/0007_task11_asm.sql` — `vulnerabilities` table + `assets` columns
+  (`exposure_score`, `external_facing`, `open_ports`, `last_scanned_at`). Additive.
+- `Modules\ASM`: `VulnManager` (vuln inventory, dedup), `Exposure` (pure 0–100
+  exposure score + worker recompute), `AttackSurface` (org→assets→ports/vulns
+  graph), `Nmap` (pure XML parser + import), `Shodan` + `Censys` connectors.
+- Asset API: `attack-surface`, `exposure`, `import-scan`, `{id}/vulnerabilities`.
+- `views/attacksurface.php` (`/attack-surface`) + nav; `.env.example`
+  SHODAN/CENSYS keys.
+- `tests/Task11AsmTest.php` (5), `docs/ASSET-ASM.md`.
+
+#### Changed
+- `cli/worker.php` — hourly exposure recompute (minute 45).
+
+#### Compatibility / rollback
+- Additive migration; existing asset/agent inventory unchanged. Rollback: drop
+  `vulnerabilities` + the four `assets` columns.
+
 ### 2026-06-11 — Task 10 (Advanced Case Management)
 
 #### Added
