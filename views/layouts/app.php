@@ -11,6 +11,12 @@ $gated = [
   '/compliance' => ['auditor','tenant_admin','super_admin'],
 ];
 $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
+// Per-tenant branding (Task 14). Guarded — defaults to Spectranox.
+$brand = ['product_name' => 'Spectranox', 'primary_color' => '#06b6d4', 'logo_url' => '/public/assets/logo.ico'];
+if ($tenantId) { try { $brand = \Spectranox\Modules\MSSP\TenantManager::branding($tenantId); } catch (\Throwable $e) {} }
+$brandColor = preg_match('/^#[0-9a-fA-F]{6}$/', (string)($brand['primary_color'] ?? '')) ? $brand['primary_color'] : '#06b6d4';
+$brandName  = htmlspecialchars((string)($brand['product_name'] ?? 'Spectranox'), ENT_QUOTES);
+$brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/logo.ico'), ENT_QUOTES);
 ?><!doctype html>
 <html lang="en" class="dark">
 <head>
@@ -18,8 +24,9 @@ $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES) ?>">
 <link rel="icon" href="/public/assets/logo.ico">
-<title><?= htmlspecialchars($pageTitle) ?> · Spectranox</title>
+<title><?= htmlspecialchars($pageTitle) ?> · <?= $brandName ?></title>
 <link rel="stylesheet" href="/public/assets/css/app.css">
+<style>:root{ --brand: <?= $brandColor ?>; }</style>
 <script src="/public/assets/js/alpine.min.js" defer></script>
 <script src="/public/assets/js/chart.min.js" defer></script>
 </head>
@@ -29,11 +36,11 @@ $canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
   <aside class="w-60 shrink-0 bg-slate-900/80 border-r border-slate-800 flex flex-col h-screen">
     <div class="px-5 py-3 border-b border-slate-800 shrink-0">
       <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg overflow-hidden grid place-items-center shrink-0 bg-slate-800 ring-1 ring-slate-700">
-          <img src="/public/assets/logo.ico" alt="Spectranox" class="w-7 h-7 object-contain" onerror="this.remove()">
+        <div class="w-9 h-9 rounded-lg overflow-hidden grid place-items-center shrink-0 bg-slate-800 ring-1" style="--tw-ring-color: var(--brand)">
+          <img src="<?= $brandLogo ?>" alt="<?= $brandName ?>" class="w-7 h-7 object-contain" onerror="this.remove()">
         </div>
         <div>
-          <div class="text-sm font-bold tracking-tight text-white">Spectranox</div>
+          <div class="text-sm font-bold tracking-tight text-white" style="color: var(--brand)"><?= $brandName ?></div>
           <div class="text-[10px] text-slate-500 uppercase tracking-widest">Unified SOC</div>
         </div>
       </div>

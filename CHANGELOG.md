@@ -5,6 +5,26 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 14 (MSSP Multi-Tenant Platform)
+
+#### Added
+- `migrations/0008_task14_mssp.sql` — `tenants` columns (`branding`, `quotas`,
+  `billing_plan`, `billing`) + `tenant_usage` table. Additive.
+- `Modules\MSSP\TenantManager` — branding, quotas (pure `checkQuota` + `enforce`),
+  billing, and per-day usage metering (`recordUsage`/`usage`).
+- `api/v1/mssp.php` + routes: overview, set_branding, set_quotas, set_billing.
+- Live per-tenant branding in `views/layouts/app.php` (name, accent, logo, title).
+- `tests/Task14MsspTest.php` (3), `docs/MSSP.md`.
+
+#### Changed
+- `api/v1/events.php` — enforce per-tenant `events_day` quota (429 on exceed)
+  and record tenant usage. Both guarded (no-op/unlimited when unmigrated).
+
+#### Compatibility / rollback
+- Additive migration; existing tenant isolation/RBAC unchanged; defaults =
+  Spectranox brand + unlimited quotas. Rollback: drop `tenant_usage` + the four
+  `tenants` columns.
+
 ### 2026-06-11 — Task 13 (Enterprise Dashboard)
 
 #### Added

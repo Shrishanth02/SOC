@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 14 — MSSP Multi-Tenant Platform** (starting). Tasks 1–11, 13 complete
+**Task 15 — Enterprise Integrations** (starting). Tasks 1–11, 13, 14 complete
 (app-side). (Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 14 — MSSP Multi-Tenant Platform (100%).** Per-tenant branding (live in
+  layout), quotas (pure check + ingestion enforcement), billing, and per-day
+  usage metering (`tenant_usage`) via `Modules\MSSP\TenantManager` +
+  `/api/v1/mssp`. Migration `0008`, tests `tests/Task14MsspTest.php` (3), docs
+  `docs/MSSP.md`.
 - **Task 13 — Enterprise Dashboard (100%).** Executive/SOC/Threat/Compliance/
   MSSP variants (`Modules\Dashboard\DashboardService` + `/dashboard/variant`),
   tabbed `/dashboards` UI with 1s live refresh + ATT&CK heatmap. Tests
@@ -135,6 +140,13 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 14 files
+Added: `modules/MSSP/TenantManager.php`, `api/v1/mssp.php`,
+`migrations/0008_task14_mssp.sql`, `tests/Task14MsspTest.php`, `docs/MSSP.md`.
+Modified: `api/v1/events.php` (events/day quota + usage metering, guarded),
+`views/layouts/app.php` (live tenant branding), `config/routes.php`.
+Migration `0008`: `tenants` branding/quotas/billing columns + `tenant_usage`.
 
 ## Task 13 files
 Added: `modules/Dashboard/DashboardService.php`, `views/dashboards.php`,
@@ -265,6 +277,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 14 (MSSP Multi-Tenant Platform): tenant branding, quotas, and billing
-   support on top of the existing tenant isolation + RBAC. Build on `tenants`
-   table + `core/Tenant.php` + admin tenants view.
+1. Task 15 (Enterprise Integrations): AWS/Azure/GCP/M365/Defender/CrowdStrike/
+   Okta/Duo/Cisco/Palo Alto/Fortinet/Check Point connectors via a unified
+   ingestion framework that normalizes to the ECS-lite events schema.

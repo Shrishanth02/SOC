@@ -189,6 +189,12 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     // Security event auditing (Task 1)
     $r->get('/admin/login-history',    'api/v1/admin.php?action=login_history');
 
+    // MSSP multi-tenant (Task 14)
+    $r->get('/mssp/overview',          'api/v1/mssp.php?action=overview');
+    $r->post('/mssp/branding',         'api/v1/mssp.php?action=set_branding');
+    $r->post('/mssp/quotas',           'api/v1/mssp.php?action=set_quotas');
+    $r->post('/mssp/billing',          'api/v1/mssp.php?action=set_billing');
+
     // Phase 2/5 — MSSP fleet console, ATT&CK matrix, threat geography
     $r->get('/fleet',                  'api/v1/fleet.php');
     $r->get('/attack-matrix',          'api/v1/attack_matrix.php');

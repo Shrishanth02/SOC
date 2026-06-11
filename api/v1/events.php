@@ -36,6 +36,16 @@ $events = $action === 'batch' ? ($payload['events'] ?? []) : [$payload];
 if (!is_array($events) || empty($events)) { http_response_code(400); echo json_encode(['error' => 'no_events']); return; }
 if (count($events) > 1000)               { http_response_code(413); echo json_encode(['error' => 'too_many']); return; }
 
+// Per-tenant daily event quota (Task 14). Guarded; 0/unmigrated = unlimited.
+try {
+    $q = \Spectranox\Modules\MSSP\TenantManager::enforce($tenantId, 'events_day');
+    if (!$q['allowed']) {
+        http_response_code(429);
+        echo json_encode(['error' => 'quota_exceeded', 'resource' => 'events_day', 'limit' => $q['limit']]);
+        return;
+    }
+} catch (\Throwable $e) { /* unmigrated — no quota */ }
+
 $engine = new DetectionEngine();
 $accepted = 0; $generated = 0; $errors = [];
 
@@ -62,6 +72,9 @@ foreach ($events as $idx => $ev) {
         Logger::warn('event_ingest_failed', ['err' => $e->getMessage(), 'idx' => $idx]);
     }
 }
+
+// Record tenant usage for MSSP metering (Task 14; guarded).
+try { \Spectranox\Modules\MSSP\TenantManager::recordUsage($tenantId, $accepted, $generated); } catch (\Throwable $e) {}
 
 echo json_encode(['accepted' => $accepted, 'alerts_generated' => $generated, 'errors' => $errors]);
 

@@ -23,7 +23,7 @@ Last assessed: 2026-06-11
 | 10 | Advanced Case Management | ✅ Complete | 100% |
 | 11 | Asset & Attack Surface Management | ✅ Complete | 100% |
 | 13 | Enterprise Dashboard | ✅ Complete | 100% |
-| 14 | MSSP Multi-Tenant Platform | Partial | 50% |
+| 14 | MSSP Multi-Tenant Platform | ✅ Complete | 100% |
 | 15 | Enterprise Integrations | Not started | 10% |
 | 16 | Security Hardening | Partial (baseline strong) | 55% |
 | 17 | Performance & Scale | Not started (infra) | 15% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~79%** (weighted average of application-side scope).
+**Overall project completion: ~81%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -182,10 +182,12 @@ rollup (super-admin only). Tests `tests/Task13DashboardTest.php` (2), docs
 Note: 1s polling meets the refresh criterion on any host; SSE remains available
 where supported (full WebSocket push would Require VPS/Container Infrastructure).
 
-### Task 14 — MSSP Multi-Tenant Platform — 50%
-Present: server-side tenant scope, per-tenant data + RBAC, fleet view.
-Remaining: tenant branding, quotas, billing support, per-tenant data residency
-enforcement beyond the column.
+### Task 14 — MSSP Multi-Tenant Platform — ✅ 100% Complete
+Baseline: server-side tenant scope, per-tenant data + RBAC, fleet view.
+Delivered: per-tenant branding (live in layout), quotas with pure check +
+ingestion enforcement (events/day 429), billing plan/details, and per-day usage
+metering (`tenant_usage`) — all via `Modules\MSSP\TenantManager` + `/api/v1/mssp`.
+Migration `0008`, tests `tests/Task14MsspTest.php` (3), docs `docs/MSSP.md`.
 
 ### Task 15 — Enterprise Integrations — 10%
 Present: TI vendor integrations only.
