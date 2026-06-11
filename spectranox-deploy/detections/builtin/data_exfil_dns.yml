@@ -1,0 +1,16 @@
+title: Possible DNS Data Exfiltration (Long Subdomain)
+id: 39eafb0c-f6dc-4f80-47cf-37d7e8cdfd60
+status: stable
+description: DNS query with unusually long subdomain (>50 chars), often used to encode exfiltrated data.
+author: Spectranox
+tags:
+  - attack.exfiltration
+  - attack.t1048.003
+logsource:
+  category: network
+detection:
+  selection:
+    action: dns_query
+    http_url|re: ([a-z0-9._-]{50,})
+  condition: selection
+level: high

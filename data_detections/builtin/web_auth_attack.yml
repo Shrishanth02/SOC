@@ -1,0 +1,25 @@
+title: Authentication Attack (Brute Force / Credential Stuffing)
+id: 01HF000000SENSORAUTH000001
+status: production
+description: Brute-force or credential-stuffing attempt detected by the Spectranox web sensor (repeated auth failures, multiple identities from one source).
+author: Spectranox
+date: 2026/06/01
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  attack:
+    action|startswith: 'auth'
+  condition: selection and attack
+fields:
+  - src_ip
+  - http_url
+  - action
+  - user_name
+falsepositives:
+  - Shared corporate NAT with many users
+level: high
+tags:
+  - attack.credential_access
+  - attack.t1110

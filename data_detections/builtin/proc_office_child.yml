@@ -1,0 +1,18 @@
+title: Office Application Spawning Suspicious Child Process
+id: e4f5a6b7-a187-4a3b-f2a0-82e2937a8a1b
+status: stable
+description: Detects Office (Word/Excel/Outlook/PowerPoint) spawning script interpreters or shells.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1566.001
+  - attack.execution
+logsource:
+  category: process
+detection:
+  parent:
+    parent_process|re|i: (winword\.exe|excel\.exe|powerpnt\.exe|outlook\.exe|msaccess\.exe)
+  child:
+    process_name|re|i: (cmd\.exe|powershell\.exe|wscript\.exe|cscript\.exe|mshta\.exe|rundll32\.exe|regsvr32\.exe|certutil\.exe|bitsadmin\.exe)
+  condition: parent and child
+level: critical

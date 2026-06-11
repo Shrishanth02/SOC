@@ -1,0 +1,15 @@
+title: Authentication Brute Force
+id: b1c2d3e4-7e54-4d08-cf6d-5fbf6045e708
+status: stable
+description: Multiple authentication failures from a single source.
+author: Spectranox
+tags:
+  - attack.credential_access
+  - attack.t1110
+logsource:
+  category: authentication
+detection:
+  selection:
+    outcome: failure
+  condition: selection
+level: medium

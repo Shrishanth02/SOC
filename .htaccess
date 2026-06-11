@@ -1,0 +1,75 @@
+# =====================================================
+# Spectranox SOC — Apache Configuration
+# =====================================================
+
+# Block direct access to sensitive files
+<FilesMatch "(^\.env|\.env\..*|composer\.(json|lock)|.*\.sql|.*\.md|.*\.yml|.*\.yaml)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^(README|CHANGELOG|LICENSE).*">
+    Require all denied
+</FilesMatch>
+
+# Block access to internal directories
+RedirectMatch 404 ^/(core|config|modules|storage|cli|data_detections|data_playbooks|agents)(/|$)
+# Force HTTPS (if ENFORCE_HTTPS=true)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} off
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https
+    RewriteRule (.*) https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
+
+    # Force these URLs through the router even though folders exist
+    RewriteRule ^detections($|/.*$) index.php [QSA,L]
+    RewriteRule ^playbooks($|/.*$) index.php [QSA,L]
+
+    # Front controller
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^(.*)$ index.php [QSA,L]
+</IfModule>
+# Security headers
+<IfModule mod_headers.c>
+    Header always set Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(), payment=()"
+    Header always set Cross-Origin-Opener-Policy "same-origin"
+    Header always set Cross-Origin-Resource-Policy "same-origin"
+    Header always unset X-Powered-By
+    Header always unset Server
+</IfModule>
+
+# Disable directory listing
+Options -Indexes
+
+# PHP hardening (overridable by host)
+<IfModule mod_php.c>
+    php_flag display_errors off
+    php_flag expose_php off
+    php_value session.cookie_httponly 1
+    php_value session.cookie_secure 1
+    php_value session.cookie_samesite Lax
+    php_value session.use_strict_mode 1
+    php_value upload_max_filesize 32M
+    php_value post_max_size 64M
+</IfModule>
+
+# Cache static assets
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType text/css "access plus 7 days"
+    ExpiresByType application/javascript "access plus 7 days"
+    ExpiresByType image/svg+xml "access plus 30 days"
+    ExpiresByType image/png "access plus 30 days"
+    ExpiresByType image/jpeg "access plus 30 days"
+</IfModule>
+
+# Compression
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/css application/javascript application/json text/plain
+</IfModule>
+
+DirectoryIndex index.php

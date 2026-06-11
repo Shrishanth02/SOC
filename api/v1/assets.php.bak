@@ -1,0 +1,103 @@
+<?php
+declare(strict_types=1);
+
+if (!defined("BASE_PATH")) {
+    define("BASE_PATH", dirname(__DIR__, 2));
+    require BASE_PATH . "/config/bootstrap.php";
+}
+
+use Spectranox\Core\{Auth, DB, Tenant, Csrf, Geo, Http\Request};
+use Spectranox\Modules\Assets\Manager as Assets;
+use Spectranox\Modules\EDR\CommandQueue;
+
+/** @var Request $request */
+$request = $GLOBALS['request'] ?? Request::fromGlobals();
+header('Content-Type: application/json');
+
+if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
+if (function_exists("session_write_close")) @session_write_close(); // _RELEASE_SESSION_LOCK
+$tid = Tenant::require();
+$action = $_GET['action'] ?? 'list';
+$id = $request->params['id'] ?? null;
+$csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
+
+// ── Network Graph: built from web-sensor events (attacker IPs → your site) ──
+if (isset($_GET['graph'])) {
+    $win     = max(1, (int)($_GET['window'] ?? 24));
+    $minConn = max(1, (int)($_GET['min_conn'] ?? 1));
+    $tenantName = (string)(DB::value("SELECT name FROM tenants WHERE id = :t", ['t' => $tid]) ?? 'Your Site');
+
+    $rows = DB::all(
+        "SELECT src_ip, COUNT(*) AS c, MAX(severity) AS sev, MAX(occurred_at) AS last
+           FROM events
+          WHERE tenant_id = :t AND src_ip IS NOT NULL
+            AND occurred_at >= NOW() - INTERVAL $win HOUR
+          GROUP BY src_ip HAVING c >= $minConn
+          ORDER BY c DESC LIMIT 80",
+        ['t' => $tid]
+    );
+
+    $nodes = [['id' => 'self', 'label' => $tenantName, 'kind' => 'self', 'conn' => 0, 'bytes' => 0]];
+    $edges = [];
+    foreach ($rows as $r) {
+        $mal = in_array($r['sev'], ['HIGH', 'CRITICAL'], true);
+        $nid = 'ip_' . substr(md5((string)$r['src_ip']), 0, 10);
+        $nodes[] = [
+            'id'    => $nid,
+            'label' => (string)$r['src_ip'],
+            'kind'  => $mal ? 'malicious' : 'external',
+            'conn'  => (int)$r['c'],
+            'bytes' => (int)$r['c'] * 1500, // synthetic volume from event count
+        ];
+        $edges[] = ['from' => $nid, 'to' => 'self'];
+    }
+
+    // Optional geolocation enrichment (only when the Map view asks for it, to
+    // keep the default graph load fast). Adds country/cc/lat/lon per IP node.
+    if (!empty($_GET['geo'])) {
+        $ips = [];
+        foreach ($nodes as $n) {
+            if (($n['kind'] ?? '') === 'self') continue;
+            $ips[] = (string) $n['label'];
+        }
+        $geo = Geo::lookupMany($ips);
+        foreach ($nodes as &$n) {
+            $g = $geo[$n['label']] ?? null;
+            if ($g) {
+                $n['country'] = $g['country'];
+                $n['cc']      = $g['cc'];
+                $n['lat']     = $g['lat'];
+                $n['lon']     = $g['lon'];
+            }
+        }
+        unset($n);
+    }
+
+    echo json_encode(['nodes' => $nodes, 'edges' => $edges]);
+    return;
+}
+
+switch ($action) {
+    case 'list':
+        echo json_encode(['data' => Assets::list($tid)]);
+        return;
+
+    case 'show':
+        $a = Assets::find($tid, (string)$id);
+        if (!$a) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        echo json_encode($a);
+        return;
+
+    case 'command':
+        Auth::require('agent.command');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $cmd = (string)($d['command'] ?? '');
+        if ($cmd === 'isolate') Auth::require('agent.isolate');
+        $cmdId = CommandQueue::queue($tid, (string)$id, $cmd, $d['args'] ?? []);
+        echo json_encode(['command_id' => $cmdId, 'queued' => true]);
+        return;
+}
+
+http_response_code(404);
+echo json_encode(['error' => 'unknown_action']);

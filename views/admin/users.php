@@ -1,0 +1,118 @@
+<?php
+use Spectranox\Core\Auth;
+Auth::requireAuth();
+Auth::require('admin.users');
+$pageTitle = 'Users & Roles';
+$selfId = Auth::user()['id'] ?? '';
+ob_start();
+?>
+<div x-data="usersAdmin()" x-init="load()" class="space-y-4">
+
+  <div class="flex items-center gap-2 bg-slate-900/60 border border-slate-800 rounded-xl p-3">
+    <input x-model="q" type="text" placeholder="Search users…" class="bg-slate-800 border border-slate-700 rounded px-3 py-1.5 text-xs flex-1 min-w-[200px]">
+    <select x-model="filterRole" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs">
+      <option value="">All roles</option><option>super_admin</option><option>tenant_admin</option><option>engineer</option><option>analyst_l3</option><option>analyst_l2</option><option>analyst_l1</option><option>responder</option><option>auditor</option><option>viewer</option>
+    </select>
+    <div class="flex-1"></div>
+    <button @click="invite()" class="text-xs px-3 py-1.5 bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 rounded font-bold">+ Add user</button>
+  </div>
+
+  <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-900/80 text-[10px] uppercase tracking-widest text-slate-500"><tr><th class="text-left px-4 py-2.5">User</th><th>Role</th><th>Status</th><th>MFA</th><th>Last login</th><th class="text-right pr-4">Actions</th></tr></thead>
+      <tbody class="divide-y divide-slate-800">
+        <template x-for="u in filtered()" :key="u.id">
+          <tr class="hover:bg-slate-800/30">
+            <td class="px-4 py-2.5">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500 to-fuchsia-500 grid place-items-center text-[10px] font-bold text-slate-950" x-text="initials(u)"></div>
+                <div>
+                  <div class="font-semibold text-white" x-text="(u.display_name || u.email)"></div>
+                  <div class="text-[10px] text-slate-500" x-text="u.email"></div>
+                </div>
+                <span x-show="u.id === selfId" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 uppercase">you</span>
+              </div>
+            </td>
+            <td><span :class="roleClass(u.role)" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="u.role"></span></td>
+            <td><span :class="u.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="u.status"></span></td>
+            <td><span :class="u.mfa_enabled ? 'text-emerald-400' : 'text-slate-500'" class="text-[11px] font-bold" x-text="u.mfa_enabled ? 'ON' : 'OFF'"></span></td>
+            <td class="text-[11px] font-mono text-slate-500" x-text="u.last_login_at || 'never'"></td>
+            <td class="text-right pr-4 space-x-1">
+              <button @click="resetPassword(u)" class="text-[10px] px-2 py-1 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 rounded">Reset pwd</button>
+              <template x-if="u.id !== selfId">
+                <span>
+                  <button @click="setStatus(u, 'locked')"  x-show="u.status === 'active'" class="text-[10px] px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded">Disable</button>
+                  <button @click="setStatus(u, 'active')"  x-show="u.status !== 'active'" class="text-[10px] px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded">Enable</button>
+                </span>
+              </template>
+              <span x-show="u.id === selfId" class="text-[10px] text-slate-600">—</span>
+            </td>
+          </tr>
+        </template>
+        <tr x-show="items.length === 0"><td colspan="6" class="text-center py-10 text-slate-500">No users yet. Click “+ Add user”.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+    <div class="text-sm font-semibold text-white mb-1">Role hierarchy</div>
+    <div class="text-[11px] text-slate-500 mb-3">A user's role decides what they can do. Higher roles include the abilities of lower ones.</div>
+    <div class="grid grid-cols-3 md:grid-cols-5 gap-2 text-[10px]">
+      <template x-for="r in roles" :key="r.name">
+        <div class="bg-slate-800/60 rounded p-2 border border-slate-700">
+          <div class="font-bold" :class="r.color" x-text="r.name"></div>
+          <div class="text-slate-400 text-[9px] mt-0.5" x-text="r.description"></div>
+        </div>
+      </template>
+    </div>
+  </div>
+</div>
+
+<script>
+function usersAdmin() {
+  return {
+    items: [], q: '', filterRole: '', selfId: <?= json_encode($selfId) ?>,
+    roles: [
+      { name:'super_admin',  color:'text-rose-400',    description:'Everything, across all clients' },
+      { name:'tenant_admin', color:'text-amber-400',   description:'Full control of one client' },
+      { name:'engineer',     color:'text-cyan-400',    description:'Write detections & playbooks' },
+      { name:'analyst_l3',   color:'text-fuchsia-400', description:'Senior analyst — can close alerts/cases' },
+      { name:'analyst_l2',   color:'text-fuchsia-400', description:'Triage + investigate' },
+      { name:'analyst_l1',   color:'text-sky-400',     description:'Junior — triage & acknowledge' },
+      { name:'responder',    color:'text-amber-400',   description:'Run response actions (block/isolate)' },
+      { name:'auditor',      color:'text-slate-300',   description:'Read-only + audit log access' },
+      { name:'viewer',       color:'text-slate-400',   description:'Dashboards only' },
+    ],
+    async load() { try { const r=await fetch('/api/v1/admin/users',{credentials:'same-origin'}); const j=r.ok?await r.json():{data:[]}; this.items = j.data||[]; } catch {} },
+    filtered() { const q=this.q.toLowerCase(); return this.items.filter(u => (!q||((u.email||'').toLowerCase().includes(q)||(u.display_name||'').toLowerCase().includes(q))) && (!this.filterRole||u.role===this.filterRole)); },
+    initials(u) { const s=(u.display_name||u.email||'?').toUpperCase(); const p=s.split(/[\s@]+/).filter(Boolean); return (p[0]?.[0]||'')+(p[1]?.[0]||''); },
+    roleClass(r) { return {super_admin:'bg-rose-500/20 text-rose-300',tenant_admin:'bg-amber-500/20 text-amber-300',engineer:'bg-cyan-500/20 text-cyan-300',analyst_l3:'bg-fuchsia-500/20 text-fuchsia-300',analyst_l2:'bg-fuchsia-500/20 text-fuchsia-300',analyst_l1:'bg-sky-500/20 text-sky-300',responder:'bg-amber-500/20 text-amber-300',auditor:'bg-slate-700 text-slate-300',viewer:'bg-slate-700 text-slate-400'}[r]||'bg-slate-700 text-slate-300'; },
+    async invite() {
+      const email = prompt('New user email:'); if (!email) return;
+      const role = prompt('Role (analyst_l1 / analyst_l2 / analyst_l3 / engineer / responder / auditor / viewer / tenant_admin):','analyst_l1'); if (!role) return;
+      const r = await fetch('/api/v1/admin/users', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({ email, role, display_name: email.split('@')[0] }) });
+      const j = r.ok ? await r.json() : {};
+      if (r.ok) { prompt('User created. Give them this login:\n\n  Email: '+email+'\n  Temp password (copy it):', j.temporary_password || j.password); this.load(); }
+      else alert('Failed: ' + (j.error || r.status));
+    },
+    async resetPassword(u) {
+      if (!confirm('Reset password for ' + u.email + '?')) return;
+      const r = await fetch('/api/v1/admin/users/'+u.id+'/reset', { method:'POST', headers:{'x-csrf-token':window.CSRF}, credentials:'same-origin' });
+      const j = r.ok ? await r.json() : {};
+      if (r.ok) prompt('New temp password for ' + u.email + ' (copy it):', j.temporary_password || j.password);
+      else alert('Failed: ' + (j.error || r.status));
+    },
+    async setStatus(u, status) {
+      const verb = status === 'active' ? 'enable' : 'disable';
+      if (!confirm('Are you sure you want to ' + verb + ' ' + u.email + '?')) return;
+      const r = await fetch('/api/v1/admin.php?action=set_user_status&id=' + encodeURIComponent(u.id), { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({ status }) });
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) this.load();
+      else alert('Failed: ' + (j.reason || j.error || r.status));
+    },
+  };
+}
+</script>
+<?php
+$_content = ob_get_clean();
+include BASE_PATH . '/views/layouts/app.php';

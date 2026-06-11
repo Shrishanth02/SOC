@@ -1,0 +1,15 @@
+title: Registry Run Key Persistence
+id: 17c8d9ea-d4ba-4d6e-25ad-15b5c6abdb4e
+status: stable
+description: New entry in HKLM/HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run, a classic persistence technique.
+author: Spectranox
+tags:
+  - attack.persistence
+  - attack.t1547.001
+logsource:
+  category: persistence
+detection:
+  selection:
+    action: registry_run_key
+  condition: selection
+level: medium

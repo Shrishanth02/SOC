@@ -1,0 +1,4 @@
+# This folder is for internal data only — never browse it directly
+# Redirect any /detections* request to the front controller
+RewriteEngine On
+RewriteRule ^(.*)$ /index.php [QSA,L]

@@ -1,0 +1,36 @@
+{
+    "name": "spectranox/soc-platform",
+    "description": "Spectranox — Unified SIEM/EDR/XDR/SOAR Security Operations Platform",
+    "type": "project",
+    "license": "Proprietary",
+    "require": {
+        "php": ">=8.1",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "ext-mbstring": "*",
+        "ext-curl": "*",
+        "ext-hash": "*",
+        "ext-fileinfo": "*"
+    },
+    "suggest": {
+        "ext-redis": "Recommended for distributed rate-limiting and caching",
+        "ext-apcu": "Recommended for single-node caching"
+    },
+    "autoload": {
+        "psr-4": {
+            "Spectranox\\Core\\": "core/",
+            "Spectranox\\Modules\\": "modules/"
+        }
+    },
+    "scripts": {
+        "migrate": "php cli/migrate.php",
+        "seed": "php cli/seed.php",
+        "worker": "php cli/worker.php",
+        "keygen": "php cli/keygen.php"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

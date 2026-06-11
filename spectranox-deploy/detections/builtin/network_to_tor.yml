@@ -1,0 +1,20 @@
+title: Network Connection to Tor Exit Node
+id: f5a6b7c8-b298-4b4c-038b-93f3a48b9b2c
+status: stable
+description: Outbound connection to known Tor IP. Refresh IOC feed regularly.
+author: Spectranox
+tags:
+  - attack.command_and_control
+  - attack.t1090.003
+logsource:
+  category: network
+detection:
+  selection:
+    action: connection_established
+    dst_port:
+      - 9001
+      - 9030
+      - 9050
+      - 9051
+  condition: selection
+level: medium

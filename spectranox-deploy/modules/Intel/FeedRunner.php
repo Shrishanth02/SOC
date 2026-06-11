@@ -1,0 +1,182 @@
+<?php
+declare(strict_types=1);
+
+namespace Spectranox\Modules\Intel;
+
+use Spectranox\Core\{DB, Logger};
+use Spectranox\Modules\IOC\Matcher;
+
+/**
+ * Pulls remote threat-intel feeds and converts them to IOCs.
+ * Supports plain text, csv, json. STIX2 supported in basic form.
+ */
+final class FeedRunner
+{
+    public static function runDue(): int
+    {
+        $feeds = DB::all("SELECT * FROM intel_feeds WHERE enabled=1 AND (last_run_at IS NULL OR last_run_at < (NOW() - INTERVAL refresh_minutes MINUTE))");
+        $imported = 0;
+        foreach ($feeds as $f) {
+            try {
+                $imported += self::runFeed($f);
+                DB::update('intel_feeds', ['last_run_at' => date('Y-m-d H:i:s'), 'last_status' => 'ok'], ['id' => $f['id']]);
+            } catch (\Throwable $e) {
+                DB::update('intel_feeds', ['last_run_at' => date('Y-m-d H:i:s'), 'last_status' => substr($e->getMessage(), 0, 250)], ['id' => $f['id']]);
+                Logger::error('feed_failed', ['id' => $f['id'], 'err' => $e->getMessage()]);
+            }
+        }
+        return $imported;
+    }
+
+    public static function runFeed(array $feed): int
+    {
+        if (!$feed['url']) return 0;
+        $body = self::fetch($feed['url']);
+        if (!$body) return 0;
+
+        $iocs = match ($feed['format']) {
+            'csv'    => self::parseCsv($body),
+            'plain'  => self::parsePlain($body),
+            'json'   => self::parseJson($body),
+            'stix2'  => self::parseStix2($body),
+            'misp'   => self::parseMisp($body),
+            default  => [],
+        };
+        if (!$iocs) return 0;
+
+        $tid = $feed['tenant_id'] ?? null;
+        $count = 0;
+        foreach ($iocs as $ioc) {
+            try {
+                if ($tid) Matcher::add($tid, $ioc + ['source' => $feed['provider']]);
+                else      self::addGlobal($ioc + ['source' => $feed['provider']]);
+                $count++;
+            } catch (\Throwable) {}
+        }
+        DB::run("UPDATE intel_feeds SET ioc_count = ioc_count + :c WHERE id = :i", ['c' => $count, 'i' => $feed['id']]);
+        return $count;
+    }
+
+    private static function addGlobal(array $ioc): void
+    {
+        DB::run("INSERT IGNORE INTO iocs (id, tenant_id, kind, value, source, confidence, severity, enabled)
+                 VALUES (:id, NULL, :k, :v, :s, :c, :sev, 1)", [
+            'id'  => \Spectranox\Core\Ulid::generate(),
+            'k'   => $ioc['kind'],
+            'v'   => $ioc['value'],
+            's'   => $ioc['source'] ?? 'feed',
+            'c'   => $ioc['confidence'] ?? 50,
+            'sev' => $ioc['severity'] ?? 'MEDIUM',
+        ]);
+    }
+
+    private static function fetch(string $url): ?string
+    {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT        => 30,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_USERAGENT      => 'Spectranox-IntelFeed/1.0',
+        ]);
+        $b = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ($b === false || $code >= 400) ? null : (string)$b;
+    }
+
+    private static function parsePlain(string $body): array
+    {
+        $iocs = [];
+        foreach (preg_split('/\r?\n/', $body) as $line) {
+            $line = trim(preg_replace('/#.*/', '', $line));
+            if ($line === '') continue;
+            $kind = self::classify($line);
+            if ($kind) $iocs[] = ['kind' => $kind, 'value' => $line, 'confidence' => 60, 'severity' => 'MEDIUM'];
+        }
+        return $iocs;
+    }
+
+    private static function parseCsv(string $body): array
+    {
+        $iocs = []; $lines = preg_split('/\r?\n/', $body);
+        foreach ($lines as $i => $line) {
+            if ($i === 0 && stripos($line, 'value') !== false) continue;
+            $cols = str_getcsv($line);
+            if (!$cols || !$cols[0]) continue;
+            $val = trim($cols[0]);
+            $kind = $cols[1] ?? self::classify($val);
+            if ($kind) $iocs[] = ['kind' => $kind, 'value' => $val, 'confidence' => 60];
+        }
+        return $iocs;
+    }
+
+    private static function parseJson(string $body): array
+    {
+        $j = json_decode($body, true);
+        if (!is_array($j)) return [];
+        $iocs = [];
+        foreach ($j as $item) {
+            if (is_array($item) && isset($item['value'])) {
+                $kind = $item['type'] ?? $item['kind'] ?? self::classify((string)$item['value']);
+                if ($kind) $iocs[] = ['kind' => $kind, 'value' => $item['value'], 'confidence' => $item['confidence'] ?? 60];
+            }
+        }
+        return $iocs;
+    }
+
+    private static function parseStix2(string $body): array
+    {
+        $j = json_decode($body, true);
+        if (!is_array($j) || empty($j['objects'])) return [];
+        $iocs = [];
+        foreach ($j['objects'] as $o) {
+            if (($o['type'] ?? '') !== 'indicator') continue;
+            $pattern = $o['pattern'] ?? '';
+            if (preg_match("/(ipv4-addr|ipv6-addr|domain-name|file:hashes\.'SHA-256'|url):value\s*=\s*'([^']+)'/i", $pattern, $m)) {
+                $kind = match ($m[1]) {
+                    'ipv4-addr','ipv6-addr' => 'ip',
+                    'domain-name' => 'domain',
+                    "file:hashes.'SHA-256'" => 'sha256',
+                    'url' => 'url',
+                    default => null,
+                };
+                if ($kind) $iocs[] = ['kind' => $kind, 'value' => $m[2], 'confidence' => 75];
+            }
+        }
+        return $iocs;
+    }
+
+    private static function parseMisp(string $body): array
+    {
+        $j = json_decode($body, true);
+        if (!is_array($j) || empty($j['response'])) return [];
+        $iocs = [];
+        foreach ($j['response'] as $attr) {
+            $type = $attr['type'] ?? '';
+            $kind = match ($type) {
+                'ip-src','ip-dst' => 'ip',
+                'domain' => 'domain',
+                'url' => 'url',
+                'md5' => 'md5',
+                'sha1' => 'sha1',
+                'sha256' => 'sha256',
+                default => null,
+            };
+            if ($kind && !empty($attr['value'])) $iocs[] = ['kind' => $kind, 'value' => $attr['value'], 'confidence' => 75];
+        }
+        return $iocs;
+    }
+
+    private static function classify(string $v): ?string
+    {
+        if (filter_var($v, FILTER_VALIDATE_IP)) return 'ip';
+        if (preg_match('/^[a-f0-9]{64}$/i', $v)) return 'sha256';
+        if (preg_match('/^[a-f0-9]{40}$/i', $v)) return 'sha1';
+        if (preg_match('/^[a-f0-9]{32}$/i', $v)) return 'md5';
+        if (filter_var($v, FILTER_VALIDATE_URL)) return 'url';
+        if (preg_match('/^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/', $v)) return 'domain';
+        if (filter_var($v, FILTER_VALIDATE_EMAIL)) return 'email';
+        return null;
+    }
+}

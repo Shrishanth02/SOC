@@ -1,0 +1,12 @@
+{
+  "name": "Phishing URL Response",
+  "description": "When a phishing URL is reported, enrich it, add to IOCs, and notify users.",
+  "enabled": false,
+  "trigger": { "type": "manual" },
+  "graph": [
+    { "id": "enrich", "action": "enrich_url", "input": { "url": "${alert.entities.urls.0}" } },
+    { "id": "ioc",    "action": "add_ioc",    "input": { "kind": "url", "value": "${alert.entities.urls.0}", "confidence": 95, "severity": "HIGH" } },
+    { "id": "case",   "action": "open_case",  "input": { "title": "Phishing investigation: ${alert.entities.urls.0}", "severity": "HIGH" } },
+    { "id": "email",  "action": "notify_email","input": { "to": "soc-team@example.com", "subject": "Phishing IOC added", "message": "URL ${alert.entities.urls.0} added to IOC list." } }
+  ]
+}

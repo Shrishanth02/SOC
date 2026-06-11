@@ -1,0 +1,28 @@
+title: Web SQL Injection Attempt
+id: 7d2a8e3c-4f12-4a8b-9b21-1c0e7c92e2a1
+status: stable
+description: Detects classic SQL injection payloads (UNION SELECT, OR 1=1, comment truncation, sleep/benchmark) in web request URL, headers, or body.
+author: Spectranox Detection Engineering
+date: 2026/05/25
+references:
+  - https://owasp.org/www-community/attacks/SQL_Injection
+tags:
+  - attack.initial_access
+  - attack.t1190
+logsource:
+  category: web
+detection:
+  selection_union:
+    http_url|re|i: (union[\s/*]+select|select.+from.+information_schema)
+  selection_or1:
+    http_url|re|i: (\bor\s+1=1|\bor\s+'1'='1|or\s+true)
+  selection_comment:
+    http_url|re|i: (--\s|;\s*--|/\*!?\d)
+  selection_blind:
+    http_url|re|i: (sleep\s*\(|benchmark\s*\(|waitfor\s+delay)
+  selection_message:
+    message|contains: SQLi
+  condition: 1 of selection_*
+falsepositives:
+  - Legitimate analytics or test traffic
+level: high

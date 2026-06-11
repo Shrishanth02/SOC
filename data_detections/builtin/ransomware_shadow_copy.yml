@@ -1,0 +1,15 @@
+title: Volume Shadow Copy Deletion (Ransomware Indicator)
+id: 4afb0c1d-07ed-4091-58d0-48e8f9dee071
+status: stable
+description: Deletion of VSS shadow copies via vssadmin/wmic/wbadmin, a hallmark pre-ransomware step.
+author: Spectranox
+tags:
+  - attack.impact
+  - attack.t1490
+logsource:
+  category: process
+detection:
+  selection:
+    command_line|re|i: (vssadmin\s+delete\s+shadows|wmic\s+shadowcopy\s+delete|wbadmin\s+delete\s+catalog|bcdedit.*recoveryenabled\s+no|bcdedit.*bootstatuspolicy\s+ignoreallfailures)
+  condition: selection
+level: critical

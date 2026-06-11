@@ -1,0 +1,154 @@
+<?php
+declare(strict_types=1);
+
+namespace Spectranox\Modules\Cases;
+
+use Spectranox\Core\{DB, Ulid, Audit, Auth};
+
+final class Manager
+{
+    public const STATUSES = ['new','triaged','investigating','containing','eradicating','recovering','closed'];
+
+    /** SLA matrix by severity → due in N hours. */
+    public const SLA_HOURS = ['CRITICAL' => 2, 'HIGH' => 8, 'MEDIUM' => 24, 'LOW' => 72, 'INFO' => 168];
+
+    public static function create(string $tenantId, array $data): array
+    {
+        $id = Ulid::generate();
+        $num = (int)DB::value("SELECT COALESCE(MAX(number),0) + 1 FROM cases WHERE tenant_id = :t", ['t' => $tenantId]);
+        $sev = strtoupper((string)($data['severity'] ?? 'MEDIUM'));
+        $slaH = self::SLA_HOURS[$sev] ?? 24;
+        $row = [
+            'id'             => $id,
+            'tenant_id'      => $tenantId,
+            'number'         => $num,
+            'title'          => substr($data['title'], 0, 255),
+            'description'    => $data['description'] ?? null,
+            'severity'       => $sev,
+            'status'         => 'new',
+            'priority'       => (int)($data['priority'] ?? 3),
+            'assignee_id'    => $data['assignee_id'] ?? null,
+            'reporter_id'    => $data['reporter_id'] ?? (Auth::user()['id'] ?? null),
+            'classification' => $data['classification'] ?? null,
+            'tlp'            => $data['tlp'] ?? 'amber',
+            'sla_due_at'     => date('Y-m-d H:i:s', time() + $slaH * 3600),
+            'tags'           => json_encode($data['tags'] ?? []),
+        ];
+        DB::insert('cases', $row);
+        if (!empty($data['alert_ids'])) {
+            foreach ((array)$data['alert_ids'] as $aid) self::attachAlert($tenantId, $id, $aid);
+        }
+        Audit::log('case.created', 'case', $id, 'success', ['number' => $num, 'severity' => $sev]);
+        return $row;
+    }
+
+    public static function attachAlert(string $tenantId, string $caseId, string $alertId): bool
+    {
+        $owns = DB::first("SELECT id FROM cases WHERE id = :c AND tenant_id = :t", ['c' => $caseId, 't' => $tenantId]);
+        $ownsA = DB::first("SELECT id FROM alerts WHERE id = :a AND tenant_id = :t", ['a' => $alertId, 't' => $tenantId]);
+        if (!$owns || !$ownsA) return false;
+        DB::run("INSERT IGNORE INTO case_alerts (case_id, alert_id) VALUES (:c, :a)", ['c' => $caseId, 'a' => $alertId]);
+        DB::run("UPDATE alerts SET case_id = :c WHERE id = :a AND tenant_id = :t", ['c' => $caseId, 'a' => $alertId, 't' => $tenantId]);
+        Audit::log('case.alert_attached', 'case', $caseId, 'success', ['alert_id' => $alertId]);
+        return true;
+    }
+
+    public static function addNote(string $tenantId, string $caseId, string $userId, string $body, string $visibility = 'internal'): string
+    {
+        $exists = DB::value("SELECT id FROM cases WHERE id=:c AND tenant_id=:t", ['c' => $caseId, 't' => $tenantId]);
+        if (!$exists) throw new \RuntimeException('case_not_found');
+        $id = Ulid::generate();
+        DB::insert('case_notes', [
+            'id' => $id, 'case_id' => $caseId, 'user_id' => $userId,
+            'body' => $body, 'visibility' => $visibility,
+        ]);
+        Audit::log('case.note_added', 'case', $caseId, 'success');
+        return $id;
+    }
+
+    public static function addEvidence(string $tenantId, string $caseId, string $userId, array $file): string
+    {
+        $exists = DB::value("SELECT id FROM cases WHERE id=:c AND tenant_id=:t", ['c' => $caseId, 't' => $tenantId]);
+        if (!$exists) throw new \RuntimeException('case_not_found');
+
+        $tmp = $file['tmp_name'] ?? '';
+        if (!$tmp || !is_uploaded_file($tmp)) throw new \RuntimeException('upload_failed');
+
+        $maxSize = 100 * 1024 * 1024;
+        if (($file['size'] ?? 0) > $maxSize) throw new \RuntimeException('file_too_large');
+
+        $sha = hash_file('sha256', $tmp);
+        $safeName = preg_replace('/[^A-Za-z0-9._\-]/', '_', basename($file['name']));
+        $relDir = "evidence/$tenantId/$caseId";
+        $dir = BASE_PATH . '/storage/' . $relDir;
+        if (!is_dir($dir)) mkdir($dir, 0750, true);
+        $storagePath = "$relDir/" . substr($sha, 0, 12) . "_$safeName";
+        $absPath = BASE_PATH . '/storage/' . $storagePath;
+        if (!move_uploaded_file($tmp, $absPath)) throw new \RuntimeException('move_failed');
+        @chmod($absPath, 0640);
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = $finfo->file($absPath) ?: 'application/octet-stream';
+
+        $id = Ulid::generate();
+        DB::insert('case_evidence', [
+            'id'           => $id,
+            'case_id'      => $caseId,
+            'uploaded_by'  => $userId,
+            'filename'     => $safeName,
+            'storage_path' => $storagePath,
+            'mime_type'    => $mime,
+            'size_bytes'   => filesize($absPath) ?: 0,
+            'sha256'       => $sha,
+            'description'  => $file['description'] ?? null,
+        ]);
+        Audit::log('case.evidence_added', 'case', $caseId, 'success', ['sha256' => $sha, 'size' => filesize($absPath)]);
+        return $id;
+    }
+
+    public static function update(string $tenantId, string $caseId, array $changes): bool
+    {
+        $allowed = ['status','severity','priority','assignee_id','classification','tlp','title','description','tags'];
+        $clean = array_intersect_key($changes, array_flip($allowed));
+        if (isset($clean['tags']) && is_array($clean['tags'])) $clean['tags'] = json_encode($clean['tags']);
+        if (isset($clean['status']) && $clean['status'] === 'closed') {
+            $clean['closed_at'] = date('Y-m-d H:i:s');
+            $clean['closed_reason'] = $changes['closed_reason'] ?? null;
+        }
+        if (!$clean) return false;
+        $n = DB::update('cases', $clean, ['id' => $caseId, 'tenant_id' => $tenantId]);
+        if ($n) Audit::log('case.updated', 'case', $caseId, 'success', $clean);
+        return $n > 0;
+    }
+
+    public static function list(string $tenantId, array $filters = []): array
+    {
+        $w = ['tenant_id = :t']; $p = ['t' => $tenantId];
+        if (!empty($filters['status'])) { $w[] = 'status = :s'; $p['s'] = $filters['status']; }
+        if (!empty($filters['severity'])) { $w[] = 'severity = :sv'; $p['sv'] = $filters['severity']; }
+        if (!empty($filters['assignee'])) { $w[] = 'assignee_id = :a'; $p['a'] = $filters['assignee']; }
+        $limit  = max(1, min(500, (int)($filters['limit'] ?? 100)));
+        return DB::all("SELECT * FROM cases WHERE " . implode(' AND ', $w) .
+                       " ORDER BY opened_at DESC LIMIT $limit", $p);
+    }
+
+    public static function find(string $tenantId, string $id): ?array
+    {
+        $c = DB::first("SELECT * FROM cases WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        if (!$c) return null;
+        $c['notes']    = DB::all("SELECT n.*, u.email FROM case_notes n LEFT JOIN users u ON u.id = n.user_id WHERE case_id = :c ORDER BY n.created_at ASC", ['c' => $id]);
+        $c['evidence'] = DB::all("SELECT * FROM case_evidence WHERE case_id = :c ORDER BY created_at DESC", ['c' => $id]);
+        $c['alerts']   = DB::all("SELECT a.* FROM alerts a JOIN case_alerts ca ON ca.alert_id = a.id WHERE ca.case_id = :c", ['c' => $id]);
+        return $c;
+    }
+
+    public static function metrics(string $tenantId): array
+    {
+        return [
+            'open'        => (int)DB::value("SELECT COUNT(*) FROM cases WHERE tenant_id=:t AND status NOT IN ('closed')", ['t' => $tenantId]),
+            'overdue'     => (int)DB::value("SELECT COUNT(*) FROM cases WHERE tenant_id=:t AND status NOT IN ('closed') AND sla_due_at < NOW()", ['t' => $tenantId]),
+            'avg_mttr_h'  => (float)DB::value("SELECT AVG(TIMESTAMPDIFF(MINUTE, opened_at, closed_at)/60) FROM cases WHERE tenant_id=:t AND closed_at IS NOT NULL AND closed_at >= NOW() - INTERVAL 30 DAY", ['t' => $tenantId]),
+            'closed_30d'  => (int)DB::value("SELECT COUNT(*) FROM cases WHERE tenant_id=:t AND closed_at >= NOW() - INTERVAL 30 DAY", ['t' => $tenantId]),
+        ];
+    }
+}

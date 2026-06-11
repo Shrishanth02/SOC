@@ -1,0 +1,62 @@
+<?php
+declare(strict_types=1);
+
+use Spectranox\Core\{Auth, DB, Tenant, Http\Request};
+use Spectranox\Modules\Alerts\Manager as Alerts;
+use Spectranox\Modules\Cases\Manager as Cases;
+
+/** @var Request $request */
+$request = $GLOBALS['request'] ?? Request::fromGlobals();
+header('Content-Type: application/json');
+
+if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
+$tid = Tenant::require();
+$action = $_GET['action'] ?? 'stats';
+
+if ($action === 'stream') {
+    header('Content-Type: text/event-stream');
+    header('Cache-Control: no-cache');
+    header('X-Accel-Buffering: no');
+    @set_time_limit(0);
+    $deadline = time() + 50;
+    while (time() < $deadline) {
+        $stats = buildStats($tid);
+        echo "event: stats\n";
+        echo "data: " . json_encode($stats) . "\n\n";
+        @ob_flush(); @flush();
+        sleep(2);
+    }
+    return;
+}
+
+echo json_encode(buildStats($tid));
+
+function buildStats(string $tid): array
+{
+    $alerts = Alerts::counts($tid);
+    $cases  = Cases::metrics($tid);
+    $events24h = (int)DB::value("SELECT COUNT(*) FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 24 HOUR", ['t' => $tid]);
+    $endpoints = (int)DB::value("SELECT COUNT(*) FROM assets WHERE tenant_id=:t", ['t' => $tid]);
+    $online    = (int)DB::value("SELECT COUNT(*) FROM assets WHERE tenant_id=:t AND agent_status='online'", ['t' => $tid]);
+    $iocs      = (int)DB::value("SELECT COUNT(*) FROM iocs WHERE (tenant_id IS NULL OR tenant_id=:t) AND enabled=1", ['t' => $tid]);
+    $detsProd  = (int)DB::value("SELECT COUNT(*) FROM detections WHERE (tenant_id IS NULL OR tenant_id=:t) AND status='production'", ['t' => $tid]);
+    $risk      = (int)min(100, ($alerts['critical'] * 15) + ($alerts['high'] * 6) + ($alerts['active'] * 2));
+
+    $recent = DB::all("SELECT id, title, severity, status, risk_score, mitre_technique, last_seen, hit_count FROM alerts WHERE tenant_id=:t ORDER BY created_at DESC LIMIT 15", ['t' => $tid]);
+    $topIp  = DB::all("SELECT src_ip, COUNT(*) AS c FROM events WHERE tenant_id=:t AND severity IN ('HIGH','CRITICAL') AND occurred_at >= NOW() - INTERVAL 24 HOUR AND src_ip IS NOT NULL GROUP BY src_ip ORDER BY c DESC LIMIT 10", ['t' => $tid]);
+    $byHour = DB::all("SELECT DATE_FORMAT(occurred_at,'%Y-%m-%d %H:00') AS h, COUNT(*) AS c FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 24 HOUR GROUP BY h ORDER BY h ASC", ['t' => $tid]);
+
+    return [
+        'time'  => date('c'),
+        'risk'  => $risk,
+        'alerts'=> $alerts,
+        'cases' => $cases,
+        'events_24h' => $events24h,
+        'endpoints'  => ['total' => $endpoints, 'online' => $online],
+        'iocs'       => $iocs,
+        'detections_production' => $detsProd,
+        'recent_alerts'   => $recent,
+        'top_attacker_ips'=> $topIp,
+        'events_by_hour'  => $byHour,
+    ];
+}

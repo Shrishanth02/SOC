@@ -1,0 +1,15 @@
+title: Path Traversal / LFI Attempt
+id: 9f2d6b14-5c32-4be6-ae4b-3d9f4e23c5e7
+status: stable
+description: Detects directory-traversal and local-file-inclusion patterns.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1190
+logsource:
+  category: web
+detection:
+  selection:
+    http_url|re|i: (\.\./|\.\.\\|/etc/(passwd|shadow|hosts)|\\windows\\(system32|win\.ini)|php://(filter|input)|file://)
+  condition: selection
+level: high

@@ -1,0 +1,31 @@
+title: Web Sensor Attack Detected
+id: 01HF000000SENSORCATCHALL01
+status: production
+description: Generic alert for any attack detected by the Spectranox web sensor on a client server. Catches every sensor-flagged request that has a real attack action set.
+author: Spectranox
+date: 2026/05/28
+references:
+  - https://socastra.spectranox.com
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  filter_benign:
+    action:
+      - 'web.heartbeat'
+      - 'manual.diag'
+      - 'debug.sample'
+  condition: selection and not filter_benign
+fields:
+  - src_ip
+  - http_url
+  - action
+  - message
+falsepositives:
+  - Internal scanning tools
+  - Penetration testing
+level: high
+tags:
+  - attack.t1190
+  - attack.initial_access

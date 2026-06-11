@@ -1,0 +1,191 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('BASE_PATH')) {
+    define('BASE_PATH', dirname(__DIR__, 2));
+    require BASE_PATH . '/config/bootstrap.php';
+}
+
+use Spectranox\Core\{Auth, DB, Tenant, Crypto, Csrf, Ulid, Audit, Http\Request};
+
+/** @var Request $request */
+$request = $GLOBALS['request'] ?? Request::fromGlobals();
+header('Content-Type: application/json');
+
+if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
+if (function_exists('session_write_close')) @session_write_close();
+$tid = Tenant::require();
+$isSuper = (Auth::user()['role'] ?? '') === 'super_admin';
+$action = $_GET['action'] ?? '';
+if (empty($_GET['id']) && !empty($request->params['id'])) $_GET['id'] = $request->params['id'];
+$csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
+
+switch ($action) {
+
+    case 'audit':
+        Auth::require('admin.audit.read');
+        echo json_encode(['data' => DB::all("SELECT id, occurred_at, actor_type, actor_label, action, resource_type, resource_id, ip_address, result FROM audit_log WHERE tenant_id=:t OR tenant_id IS NULL ORDER BY id DESC LIMIT 500", ['t' => $tid])]);
+        return;
+
+    case 'users':
+        Auth::require('admin.users');
+        echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);
+        return;
+
+    case 'create_user':
+        Auth::require('admin.users');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        if (empty($d['email'])) { http_response_code(400); echo json_encode(['error' => 'missing_email']); return; }
+        if (DB::value("SELECT id FROM users WHERE email=:e AND tenant_id=:t", ['e' => $d['email'], 't' => $tid])) {
+            http_response_code(409); echo json_encode(['error' => 'email_exists']); return;
+        }
+        $pw = bin2hex(random_bytes(6));
+        $row = [
+            'id' => Ulid::generate(), 'tenant_id' => $tid, 'email' => $d['email'],
+            'username' => $d['username'] ?? explode('@', $d['email'])[0],
+            'password_hash' => Crypto::hashPassword($pw), 'display_name' => $d['display_name'] ?? null,
+            'role' => $d['role'] ?? 'analyst_l1', 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s'),
+        ];
+        DB::insert('users', $row);
+        Audit::log('admin.user_created', 'user', $row['id'], 'success', ['email' => $row['email'], 'role' => $row['role']]);
+        echo json_encode(['id' => $row['id'], 'email' => $row['email'], 'password' => $pw, 'temporary_password' => $pw]);
+        return;
+
+    case 'reset_user':
+    try {
+        Auth::require('admin.users');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id = $_GET['id'] ?? '';
+        if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $u = DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        $pw = bin2hex(random_bytes(6));
+        DB::update('users', ['password_hash' => Crypto::hashPassword($pw), 'failed_logins' => 0, 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s')], ['id' => $id, 'tenant_id' => $tid]);
+        Audit::log('admin.user_password_reset', 'user', $id, 'success', ['email' => $u['email']]);
+        echo json_encode(['id' => $id, 'email' => $u['email'], 'password' => $pw, 'temporary_password' => $pw]);
+    } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'reset_exception', 'message' => $e->getMessage()]); }
+    return;
+
+    // ─────────── ENABLE / DISABLE USER (new) ───────────
+    case 'set_user_status':
+        Auth::require('admin.users');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id = $_GET['id'] ?? '';
+        $status = (string)($request->json()['status'] ?? $_GET['status'] ?? '');
+        if (!$id || !in_array($status, ['active', 'locked', 'disabled', 'suspended'], true)) { http_response_code(400); echo json_encode(['error' => 'bad_request']); return; }
+        if ($id === (Auth::user()['id'] ?? '')) { http_response_code(409); echo json_encode(['error' => 'cannot_modify_self', 'reason' => 'You cannot disable your own account.']); return; }
+        $u = DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        DB::update('users', ['status' => $status], ['id' => $id, 'tenant_id' => $tid]);
+        Audit::log('admin.user_status_changed', 'user', $id, 'success', ['status' => $status, 'email' => $u['email']]);
+        echo json_encode(['ok' => true, 'status' => $status]);
+        return;
+
+    case 'get_settings':
+        Auth::require('admin.settings');
+        $row = DB::first("SELECT name, settings_json FROM tenants WHERE id = :t", ['t' => $tid]);
+        $settings = $row && $row['settings_json'] ? (json_decode($row['settings_json'], true) ?: []) : [];
+        echo json_encode(['tenant' => $row['name'] ?? '', 'settings' => (object)$settings]);
+        return;
+
+    case 'save_settings':
+    try {
+        Auth::require('admin.settings');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $settings = $d['settings'] ?? $d;
+        if (!is_array($settings)) { http_response_code(400); echo json_encode(['error' => 'invalid_payload']); return; }
+        DB::run("UPDATE tenants SET settings_json = :s WHERE id = :t", ['s' => json_encode($settings), 't' => $tid]);
+        Audit::log('admin.settings_saved', 'tenant', $tid, 'success', ['keys' => array_keys($settings)]);
+        echo json_encode(['saved' => true, 'settings' => (object)$settings]);
+    } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'save_settings_exception', 'message' => $e->getMessage()]); }
+    return;
+
+    case 'api_keys':
+        Auth::require('admin.api_keys');
+        $ft = $isSuper ? trim((string)($_GET['tenant'] ?? '')) : $tid;
+        $w = $ft !== '' ? 'WHERE k.tenant_id = :t' : '';
+        $p = $ft !== '' ? ['t' => $ft] : [];
+        $rows = DB::all(
+            "SELECT k.id, k.name, k.prefix, k.scopes, k.last_used_at, k.expires_at, k.revoked_at, k.created_at,
+                    k.tenant_id, t.name AS client,
+                    CASE WHEN k.key_encrypted IS NOT NULL THEN 1 ELSE 0 END AS revealable
+               FROM api_keys k JOIN tenants t ON t.id = k.tenant_id
+               $w ORDER BY k.created_at DESC", $p
+        );
+        $out = ['data' => $rows, 'scope' => $isSuper ? 'all' : 'tenant'];
+        if ($isSuper) $out['tenants'] = DB::all("SELECT id, name FROM tenants WHERE status='active' ORDER BY name");
+        echo json_encode($out);
+        return;
+
+    case 'create_api_key':
+        Auth::require('admin.api_keys');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $target = ($isSuper && !empty($d['tenant_id'])) ? (string)$d['tenant_id'] : $tid;
+        if ($isSuper && !empty($d['tenant_id']) && !DB::value("SELECT id FROM tenants WHERE id=:i", ['i' => $target])) {
+            http_response_code(404); echo json_encode(['error' => 'tenant_not_found']); return;
+        }
+        $prefix = substr(bin2hex(random_bytes(8)), 0, 8);
+        $secret = bin2hex(random_bytes(28));
+        $fullKey = "$prefix.$secret";
+        $row = [
+            'id' => Ulid::generate(), 'tenant_id' => $target, 'name' => $d['name'] ?? 'Untitled key',
+            'prefix' => $prefix, 'key_hash' => Crypto::hashPassword($secret), 'key_encrypted' => Crypto::encrypt($fullKey),
+            'scopes' => json_encode($d['scopes'] ?? ['events:write','agent:report']), 'expires_at' => $d['expires_at'] ?? null,
+            'created_by' => Auth::user()['id'] ?? null,
+        ];
+        $cols = array_column(DB::all("SHOW COLUMNS FROM api_keys"), 'Field');
+        $row = array_intersect_key($row, array_flip($cols));
+        DB::insert('api_keys', $row);
+        Audit::log('admin.api_key_created', 'api_key', $row['id'], 'success', ['name' => $row['name']]);
+        echo json_encode(['id' => $row['id'], 'name' => $row['name'], 'key' => $fullKey, 'api_key' => $fullKey]);
+        return;
+
+   case 'reveal_api_key':
+    try {
+        $id = $_GET['id'] ?? '';
+        if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $where = $isSuper ? 'id = :i' : 'id = :i AND tenant_id = :t';
+        $params = $isSuper ? ['i' => $id] : ['i' => $id, 't' => $tid];
+        $r = DB::first("SELECT id, name, prefix, key_encrypted FROM api_keys WHERE $where", $params);
+        if (!$r) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        if (empty($r['key_encrypted'])) { http_response_code(410); echo json_encode(['error' => 'not_revealable', 'reason' => 'Key created before encryption support — delete it and create a new one.']); return; }
+        Audit::log('admin.api_key_revealed', 'api_key', $r['id'], 'success', ['name' => $r['name']]);
+        echo json_encode(['id' => $r['id'], 'key' => Crypto::decrypt($r['key_encrypted'])]);
+    } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'reveal_exception', 'message' => $e->getMessage()]); }
+    return;
+
+    case 'toggle_api_key':
+    try {
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id = $_GET['id'] ?? '';
+        if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $where = $isSuper ? 'id = :i' : 'id = :i AND tenant_id = :t';
+        $params = $isSuper ? ['i' => $id] : ['i' => $id, 't' => $tid];
+        $r = DB::first("SELECT id, name, revoked_at FROM api_keys WHERE $where", $params);
+        if (!$r) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        $newRevokedAt = $r['revoked_at'] ? null : date('Y-m-d H:i:s');
+        DB::run("UPDATE api_keys SET revoked_at = :r WHERE id = :i", ['r' => $newRevokedAt, 'i' => $id]);
+        Audit::log('admin.api_key_' . ($newRevokedAt ? 'disabled' : 'enabled'), 'api_key', $r['id'], 'success', ['name' => $r['name']]);
+        echo json_encode(['id' => $r['id'], 'enabled' => !$newRevokedAt, 'revoked_at' => $newRevokedAt]);
+    } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'toggle_exception', 'message' => $e->getMessage()]); }
+    return;
+
+    case 'delete_api_key':
+    try {
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id = $_GET['id'] ?? '';
+        if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $where = $isSuper ? 'id = :i' : 'id = :i AND tenant_id = :t';
+        $params = $isSuper ? ['i' => $id] : ['i' => $id, 't' => $tid];
+        $n = DB::run("DELETE FROM api_keys WHERE $where", $params)->rowCount();
+        if ($n > 0) Audit::log('admin.api_key_deleted', 'api_key', $id, 'success');
+        echo json_encode(['deleted' => $n]);
+    } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'delete_exception', 'message' => $e->getMessage()]); }
+    return;
+}
+
+http_response_code(404);
+echo json_encode(['error' => 'unknown_action']);

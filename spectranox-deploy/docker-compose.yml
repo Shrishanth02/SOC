@@ -1,0 +1,40 @@
+version: "3.9"
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpw
+      MYSQL_DATABASE: spectranox
+      MYSQL_USER: spectranox
+      MYSQL_PASSWORD: spectranoxpw
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-prootpw"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8080
+      DB_HOST: db
+      DB_NAME: spectranox
+      DB_USER: spectranox
+      DB_PASSWORD: spectranoxpw
+      ENFORCE_HTTPS: "false"
+      SESSION_SECURE: "false"
+    ports:
+      - "8080:80"
+    volumes:
+      - storage:/var/www/html/storage
+
+volumes:
+  dbdata:
+  storage:

@@ -1,0 +1,168 @@
+<?php
+use Spectranox\Core\{Auth, Csrf, Tenant};
+$user = Auth::user() ?? [];
+$tenantId = Tenant::current();
+$pageTitle = $pageTitle ?? 'Spectranox';
+$role = $user['role'] ?? '';
+// Sections visible only to certain roles (everything else is visible to all signed-in users).
+$gated = [
+  '/playbooks'  => ['responder','engineer','analyst_l3','tenant_admin','super_admin'],
+  '/reports'    => ['auditor','engineer','analyst_l3','tenant_admin','super_admin'],
+  '/compliance' => ['auditor','tenant_admin','super_admin'],
+];
+$canSee = fn($h) => !isset($gated[$h]) || in_array($role, $gated[$h], true);
+?><!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="<?= htmlspecialchars(Csrf::token(), ENT_QUOTES) ?>">
+<link rel="icon" href="/public/assets/logo.ico">
+<title><?= htmlspecialchars($pageTitle) ?> · Spectranox</title>
+<link rel="stylesheet" href="/public/assets/css/app.css">
+<script src="/public/assets/js/alpine.min.js" defer></script>
+<script src="/public/assets/js/chart.min.js" defer></script>
+</head>
+<body class="bg-slate-950 text-slate-200 antialiased">
+<div class="flex h-screen overflow-hidden">
+
+  <aside class="w-60 shrink-0 bg-slate-900/80 border-r border-slate-800 flex flex-col h-screen">
+    <div class="px-5 py-3 border-b border-slate-800 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg overflow-hidden grid place-items-center shrink-0 bg-slate-800 ring-1 ring-slate-700">
+          <img src="/public/assets/logo.ico" alt="Spectranox" class="w-7 h-7 object-contain" onerror="this.remove()">
+        </div>
+        <div>
+          <div class="text-sm font-bold tracking-tight text-white">Spectranox</div>
+          <div class="text-[10px] text-slate-500 uppercase tracking-widest">Unified SOC</div>
+        </div>
+      </div>
+    </div>
+
+    <nav id="sidenav" class="flex-1 px-3 py-2 space-y-px text-[13px] overflow-y-auto">
+      <?php
+      $primary = [
+        ['/',            'Dashboard',       'M3 12l9-9 9 9v9a2 2 0 01-2 2h-4v-7H9v7H5a2 2 0 01-2-2z'],
+        ['/alerts',      'Alerts',          'M12 9v3m0 4h.01M5 19h14a2 2 0 001.7-3l-7-12a2 2 0 00-3.4 0l-7 12a2 2 0 001.7 3z'],
+        ['/cases',       'Cases',           'M9 4h6a2 2 0 012 2v2h4v12a2 2 0 01-2 2H5a2 2 0 01-2-2V8h4V6a2 2 0 012-2z'],
+        ['/endpoints',   'Endpoints',       'M9 17v-6h13M9 17H4V5a2 2 0 012-2h11a2 2 0 012 2v6'],
+        ['/detections',  'Detections',      'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
+        ['/attack',      'ATT&CK Matrix',   'M3 3h18v18H3z M3 9h18 M3 15h18 M9 3v18 M15 3v18'],
+        ['/geomap',      'Threat Map',      'M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18 M12 3c2.6 2.7 2.6 13.3 0 18 M12 3c-2.6 2.7-2.6 13.3 0 18'],
+        ['/intel',       'Threat Intel',    'M12 8v4l3 2M3 12a9 9 0 1018 0 9 9 0 00-18 0z'],
+        ['/network',     'Network Graph',   'M5 3a2 2 0 100 4 2 2 0 000-4zM19 17a2 2 0 100 4 2 2 0 000-4zM19 3a2 2 0 100 4 2 2 0 000-4zM5 17a2 2 0 100 4 2 2 0 000-4zM7 5l10 12M17 5L7 17'],
+        ['/reports',     'Reports',         'M9 17v-6h4V7l5 5-5 5v-4z'],
+      ];
+      $ops = [
+        ['/hunt',        'Threat Hunting',  'M21 21l-4.3-4.3M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z'],
+        ['/playbooks',   'Automation',      'M4 6h16M4 12h16M4 18h7'],
+        ['/ai',          'AI Copilot',      'M12 8V4m0 16v-4m-4-4H4m16 0h-4M7.05 7.05L4.22 4.22M19.78 19.78l-2.83-2.83M7.05 16.95l-2.83 2.83M19.78 4.22l-2.83 2.83'],
+        ['/compliance',  'Compliance',      'M9 12l2 2 4-4m5.5 2A8.38 8.38 0 0112 21a8.5 8.5 0 110-17 8.38 8.38 0 018.5 8.5z'],
+      ];
+      $admin = [
+        ['/admin/users',    'Users & Roles', 'M16 7a4 4 0 11-8 0 4 4 0 018 0z M4 21v-1a5 5 0 015-5h6a5 5 0 015 5v1'],
+        ['/admin/tenants',  'Clients',      'M3 21h18 M5 21V7l7-4 7 4v14 M9 9h.01 M9 13h.01 M9 17h.01 M15 9h.01 M15 13h.01 M15 17h.01'],
+        ['/admin/api-keys', 'API Keys',     'M15 7a4 4 0 11-7.999 0A4 4 0 0115 7z M11 11l-7 7v4h4l1-1v-2h2v-2h2l3-3'],
+        ['/admin/audit',    'Audit Log',    'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2 M9 5a2 2 0 002 2h2a2 2 0 002-2 M9 5a2 2 0 012-2h2a2 2 0 012 2'],
+        ['/admin/settings', 'Settings',     'M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 003.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H22a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z'],
+      ];
+      $current = $_SERVER['REQUEST_URI'] ?? '/';
+      $path = parse_url($current, PHP_URL_PATH) ?: $current;
+      $renderItem = function($h, $l, $p) use ($path) {
+        if ($h === '/') { $active = ($path === '/' || $path === '/dashboard'); }
+        else { $active = ($path === $h || str_starts_with($path, $h . '/')); }
+        return sprintf(
+          '<a href="%s" class="flex items-center gap-3 px-3 py-1 rounded-lg transition %s">'
+          .'<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="%s"/></svg>'
+          .'<span>%s</span></a>',
+          htmlspecialchars($h), $active ? 'bg-cyan-500/10 text-cyan-300 border border-cyan-500/20' : 'text-slate-400 hover:bg-slate-800 hover:text-white border border-transparent',
+          $p, htmlspecialchars($l)
+        );
+      };
+      [$dh, $dl, $dp] = $primary[0];
+      echo $renderItem($dh, $dl, $dp);
+      if ($role === 'super_admin') {
+        echo $renderItem('/fleet', 'Fleet Console', 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z');
+      }
+      foreach (array_slice($primary, 1) as [$h, $l, $p]) { if ($canSee($h)) echo $renderItem($h, $l, $p); }
+      ?>
+
+      <div class="pt-2 mt-2 border-t border-slate-800 text-[10px] uppercase tracking-widest text-slate-600 px-3 mb-1">Operations</div>
+      <?php foreach ($ops as [$h, $l, $p]) { if ($canSee($h)) echo $renderItem($h, $l, $p); } ?>
+
+      <?php if (in_array($role, ['tenant_admin','super_admin','auditor'], true)): ?>
+        <div class="pt-2 mt-2 border-t border-slate-800 text-[10px] uppercase tracking-widest text-slate-600 px-3 mb-1">Admin</div>
+        <?php foreach ($admin as [$h, $l, $p]) echo $renderItem($h, $l, $p); ?>
+      <?php endif; ?>
+    </nav>
+
+    <div class="px-4 py-2.5 border-t border-slate-800 text-xs shrink-0">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-slate-300 font-semibold truncate"><?= htmlspecialchars($user['display_name'] ?? $user['email'] ?? '') ?></div>
+          <div class="text-slate-500"><?= htmlspecialchars($role) ?></div>
+        </div>
+        <a href="/logout" title="Sign out" class="text-slate-500 hover:text-red-400">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+        </a>
+      </div>
+    </div>
+  </aside>
+
+  <main class="flex-1 flex flex-col min-w-0 h-screen">
+    <header class="h-14 shrink-0 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <button onclick="if(history.length>1){history.back();}else{location.href='/';}" title="Back" class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h1 class="text-sm text-slate-300 font-semibold"><?= htmlspecialchars($pageTitle) ?></h1>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="flex flex-col items-end leading-none">
+          <span id="clkTime" class="font-mono text-sm text-slate-200 tabular-nums">--:--:--</span>
+          <span id="clkDate" class="text-[10px] text-slate-500 mt-0.5"></span>
+        </div>
+        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-800/70 border border-slate-700 text-[11px] text-slate-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><?= htmlspecialchars($role ?: 'session') ?>
+        </span>
+        <div class="relative hidden sm:block">
+          <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 21l-4.3-4.3M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/></svg>
+          <input id="globalSearch" type="text" placeholder="Search alerts…"
+                 onkeydown="if(event.key==='Enter'&&this.value.trim()){window.location='/alerts?q='+encodeURIComponent(this.value.trim());}"
+                 class="bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-1.5 text-sm w-56 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:w-72 transition-all">
+        </div>
+      </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto p-6">
+      <?= $_content ?? '' ?>
+    </div>
+  </main>
+</div>
+
+<script>
+  (function(){ var n=document.getElementById('sidenav'); if(!n)return; var k='spx_nav_scroll';
+    var s=sessionStorage.getItem(k); if(s)n.scrollTop=parseInt(s,10)||0;
+    n.addEventListener('scroll', function(){ sessionStorage.setItem(k, n.scrollTop); }); })();
+  (function(){ function tick(){ var d=new Date(), t=document.getElementById('clkTime'), dt=document.getElementById('clkDate'); if(t)t.textContent=d.toLocaleTimeString([], {hour12:false}); if(dt)dt.textContent=d.toLocaleDateString([], {weekday:'short', day:'2-digit', month:'short'}); } tick(); setInterval(tick,1000); })();
+</script>
+<script>
+  (function() {
+    const original = window.fetch;
+    window.fetch = function(input, init = {}) {
+      if (init.signal) return original.call(this, input, init);
+      const ctrl = new AbortController(); const ms = init.timeout || 8000;
+      const timer = setTimeout(() => ctrl.abort(), ms);
+      return original.call(this, input, { ...init, signal: ctrl.signal })
+        .finally(() => clearTimeout(timer))
+        .catch(err => { if (err.name === 'AbortError') console.warn('Fetch timed out:', input); throw err; });
+    };
+  })();
+</script>
+<script>
+  window.CSRF = document.querySelector('meta[name="csrf-token"]').content;
+  document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); document.getElementById('globalSearch')?.focus(); }});
+</script>
+<script src="/public/assets/js/app.js"></script>
+</body>
+</html>

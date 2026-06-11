@@ -1,0 +1,17 @@
+title: PowerShell Encoded Command Execution
+id: d3e4f5a6-9076-4f2a-e18f-71d18260790a
+status: stable
+description: PowerShell launched with -EncodedCommand / -enc, commonly used to obfuscate malicious scripts.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.defense_evasion
+logsource:
+  category: process
+detection:
+  selection:
+    process_name|endswith: powershell.exe
+    command_line|re|i: (\s-e(nc|ncodedcommand|c)\b|\s-w\s+hidden|\s-nop\s)
+  condition: selection
+level: high

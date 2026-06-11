@@ -1,0 +1,27 @@
+title: SQL Injection Detected
+id: 7d2a8e3c-4f12-4a8b-9b21-1c0e7c92e2a1
+status: production
+description: SQL injection attempt detected by the Spectranox web sensor (UNION, boolean/blind, time-based, stacked queries).
+author: Spectranox Detection Engineering
+date: 2026/06/01
+references:
+  - https://owasp.org/www-community/attacks/SQL_Injection
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  attack:
+    action|startswith: 'sqli'
+  condition: selection and attack
+fields:
+  - src_ip
+  - http_url
+  - action
+  - message
+falsepositives:
+  - Legitimate analytics or test traffic
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190

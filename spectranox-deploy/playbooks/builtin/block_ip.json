@@ -1,0 +1,25 @@
+{
+  "name": "Block IP",
+  "description": "Block the alert's primary source IP for 1 hour and notify Slack.",
+  "enabled": false,
+  "trigger": {
+    "type": "manual"
+  },
+  "graph": [
+    {
+      "id": "s1",
+      "action": "enrich_ip",
+      "input": { "ip": "${alert.entities.ips.0}" }
+    },
+    {
+      "id": "s2",
+      "action": "block_ip",
+      "input": { "ip": "${alert.entities.ips.0}", "ttl_minutes": 60, "reason": "Blocked from alert ${alert.id}" }
+    },
+    {
+      "id": "s3",
+      "action": "notify_slack",
+      "input": { "message": "Blocked IP ${alert.entities.ips.0} from alert: ${alert.title}" }
+    }
+  ]
+}

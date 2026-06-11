@@ -1,0 +1,25 @@
+title: Command / Code Injection Detected
+id: af1c2b14-6d43-4cf7-bf5c-4eaf5f34d6f8
+status: production
+description: OS command or code injection attempt detected by the Spectranox web sensor (shell metacharacters, eval family, reverse shells).
+author: Spectranox
+date: 2026/06/01
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  attack:
+    action|startswith:
+      - 'cmd'
+      - 'code'
+  condition: selection and attack
+fields:
+  - src_ip
+  - http_url
+  - action
+  - message
+level: critical
+tags:
+  - attack.execution
+  - attack.t1059

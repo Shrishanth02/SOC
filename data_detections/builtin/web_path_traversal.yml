@@ -1,0 +1,26 @@
+title: Path Traversal / File Inclusion Detected
+id: 9f2d6b14-5c32-4be6-ae4b-3d9f4e23c5e7
+status: production
+description: Directory traversal or local/remote file inclusion attempt detected by the Spectranox web sensor.
+author: Spectranox
+date: 2026/06/01
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  attack:
+    action|startswith:
+      - 'path'
+      - 'lfi'
+      - 'rfi'
+  condition: selection and attack
+fields:
+  - src_ip
+  - http_url
+  - action
+  - message
+level: high
+tags:
+  - attack.initial_access
+  - attack.t1190

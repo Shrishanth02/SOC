@@ -1,0 +1,82 @@
+<?php
+declare(strict_types=1);
+
+if (!defined("BASE_PATH")) {
+    define("BASE_PATH", dirname(__DIR__, 2));
+    require BASE_PATH . "/config/bootstrap.php";
+}
+
+use Spectranox\Core\{Auth, Tenant, Http\Request, Csrf};
+use Spectranox\Modules\Cases\Manager as CaseManager;
+
+/** @var Request $request */
+$request = $GLOBALS['request'] ?? Request::fromGlobals();
+header('Content-Type: application/json');
+
+if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
+if (function_exists("session_write_close")) @session_write_close(); // _RELEASE_SESSION_LOCK
+$tid = Tenant::require();
+$action = $_GET['action'] ?? 'list';
+$id = $request->params['id'] ?? null;
+$csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
+
+switch ($action) {
+    case 'list':
+        echo json_encode([
+            'data'    => CaseManager::list($tid, [
+                'status'   => $_GET['status']   ?? null,
+                'severity' => $_GET['severity'] ?? null,
+                'assignee' => $_GET['assignee'] ?? null,
+            ]),
+            'metrics' => CaseManager::metrics($tid),
+        ]);
+        return;
+
+    case 'show':
+        $c = CaseManager::find($tid, (string)$id);
+        if (!$c) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        echo json_encode($c);
+        return;
+
+    case 'create':
+        Auth::require('case.create');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $c = CaseManager::create($tid, $d);
+        echo json_encode($c);
+        return;
+
+    case 'update':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $ok = CaseManager::update($tid, (string)$id, $request->json());
+        echo json_encode(['ok' => $ok]);
+        return;
+
+    case 'add_note':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $d = $request->json();
+        $nid = CaseManager::addNote($tid, (string)$id, Auth::user()['id'] ?? '', (string)($d['body'] ?? ''), (string)($d['visibility'] ?? 'internal'));
+        echo json_encode(['note_id' => $nid]);
+        return;
+
+    case 'add_evidence':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        if (empty($_FILES['file'])) { http_response_code(400); echo json_encode(['error' => 'no_file']); return; }
+        $eid = CaseManager::addEvidence($tid, (string)$id, Auth::user()['id'] ?? '', $_FILES['file']);
+        echo json_encode(['evidence_id' => $eid]);
+        return;
+
+    case 'attach_alert':
+        Auth::require('case.update');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $aid = $request->json()['alert_id'] ?? '';
+        $ok = CaseManager::attachAlert($tid, (string)$id, (string)$aid);
+        echo json_encode(['ok' => $ok]);
+        return;
+}
+
+http_response_code(404);
+echo json_encode(['error' => 'unknown_action']);

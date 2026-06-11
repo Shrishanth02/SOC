@@ -1,0 +1,9 @@
+[26-May-2026 04:30:08 UTC] PHP Deprecated:  Spectranox\Core\Auth::issueJwt(): Implicitly marking parameter $ttl as nullable is deprecated, the explicit nullable type must be used instead in C:\Users\91809\Downloads\public_html (2)\core\Auth.php on line 249
+[26-May-2026 04:32:53 UTC] {"ts":"2026-05-26T04:32:53+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+
+[26-May-2026 04:32:55 UTC] {"ts":"2026-05-26T04:32:55+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+
+[26-May-2026 04:32:57 UTC] {"ts":"2026-05-26T04:32:57+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+
+[26-May-2026 04:37:10 UTC] {"ts":"2026-05-26T04:37:10+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+

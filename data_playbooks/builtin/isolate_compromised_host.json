@@ -1,0 +1,11 @@
+{
+  "name": "Isolate Compromised Host",
+  "description": "Triggered manually from the alert page when a host shows clear compromise. Isolates the endpoint and notifies the SOC channel.",
+  "enabled": false,
+  "trigger": { "type": "manual" },
+  "graph": [
+    { "id": "isolate", "action": "isolate_host",  "input": { "asset_id": "${alert.entities.hosts.0}", "reason": "Auto-isolation: ${alert.title}" } },
+    { "id": "ioc",     "action": "add_ioc",       "input": { "kind": "ip", "value": "${alert.entities.ips.0}", "confidence": 90, "severity": "CRITICAL", "context": "Linked to ${alert.id}" } },
+    { "id": "notify",  "action": "notify_slack",  "input": { "message": ":rotating_light: Host isolated due to: ${alert.title}" } }
+  ]
+}

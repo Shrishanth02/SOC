@@ -1,0 +1,16 @@
+{"ts":"2026-05-26T04:32:53+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+{"ts":"2026-05-26T04:32:55+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+{"ts":"2026-05-26T04:32:57+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+{"ts":"2026-05-26T04:37:10+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":22280}
+{"ts":"2026-05-26T11:38:37+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":12076}
+{"ts":"2026-05-26T12:37:16+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":27932}
+{"ts":"2026-05-26T12:37:20+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":12768}
+{"ts":"2026-05-26T12:37:22+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":37008}
+{"ts":"2026-05-26T13:03:20+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":37848}
+{"ts":"2026-05-26T13:09:18+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it"},"pid":37848}
+{"ts":"2026-05-26T13:53:45+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[28000] [1045] Access denied for user 'u209569084_socastra_db'@'localhost' (using password: NO)"},"pid":3583118}
+{"ts":"2026-05-26T14:06:07+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [1045] Access denied for user 'u209569084_spectraadmin'@'localhost' (using password: NO)"},"pid":293779}
+{"ts":"2026-05-26T14:06:21+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [1045] Access denied for user 'u209569084_spectraadmin'@'localhost' (using password: NO)"},"pid":305749}
+{"ts":"2026-05-26T14:06:43+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[28000] [1045] Access denied for user 'u209569084_spectraadmin'@'localhost' (using password: NO)"},"pid":319844}
+{"ts":"2026-05-26T14:16:28+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [1045] Access denied for user 'u209569084_spectraadmin'@'localhost' (using password: NO)"},"pid":1042760}
+{"ts":"2026-05-26T17:00:30+00:00","level":"error","message":"DB connect failed","ctx":{"err":"SQLSTATE[HY000] [1045] Access denied for user 'u209569084_spectraadmin'@'localhost' (using password: NO)"},"pid":686302}

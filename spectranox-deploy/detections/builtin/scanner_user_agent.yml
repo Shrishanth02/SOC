@@ -1,0 +1,15 @@
+title: Known Vulnerability Scanner User-Agent
+id: c2d3e4f5-8f65-4e19-d07e-60c0715608f9
+status: stable
+description: Detects common pentest and vuln scanner user-agents.
+author: Spectranox
+tags:
+  - attack.reconnaissance
+  - attack.t1595
+logsource:
+  category: web
+detection:
+  selection:
+    user_agent|re|i: (sqlmap|nikto|nessus|nuclei|acunetix|burp|wpscan|fimap|dirbuster|gobuster|masscan|zaproxy|hydra|wfuzz)
+  condition: selection
+level: high

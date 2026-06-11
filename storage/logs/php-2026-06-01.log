@@ -1,0 +1,4 @@
+[01-Jun-2026 07:20:06 UTC] PHP Fatal error:  strict_types declaration must be the very first statement in the script in /home/u209569084/domains/socastra.spectranox.com/public_html/api/v1/dashboard.php on line 4
+[01-Jun-2026 10:51:19 UTC] PHP Warning:  Undefined array key "scope" in /home/u209569084/domains/socastra.spectranox.com/public_html/modules/IOC/Matcher.php on line 54
+[01-Jun-2026 10:51:32 UTC] PHP Warning:  Undefined array key "scope" in /home/u209569084/domains/socastra.spectranox.com/public_html/modules/IOC/Matcher.php on line 54
+[01-Jun-2026 10:51:43 UTC] PHP Warning:  Undefined array key "scope" in /home/u209569084/domains/socastra.spectranox.com/public_html/modules/IOC/Matcher.php on line 54

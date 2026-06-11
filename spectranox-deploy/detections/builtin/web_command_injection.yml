@@ -1,0 +1,15 @@
+title: Web Command Injection Attempt
+id: af1c2b14-6d43-4cf7-bf5c-4eaf5f34d6f8
+status: stable
+description: Detects shell metacharacters and command pipelines in web input.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.t1059.004
+logsource:
+  category: web
+detection:
+  selection:
+    http_url|re|i: (;\s*(cat|ls|whoami|wget|curl|nc|bash|sh|id|uname)\s|\|\s*(cat|whoami|wget|curl|nc)\b|\$\([^)]+\)|`[^`]+`)
+  condition: selection
+level: critical

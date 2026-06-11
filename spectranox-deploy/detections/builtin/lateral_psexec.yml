@@ -1,0 +1,17 @@
+title: PsExec / SMB Lateral Movement Indicator
+id: 06b7c8d9-c3a9-4c5d-149c-04a4b59cac3d
+status: stable
+description: Process indicators consistent with PsExec or admin-share lateral movement.
+author: Spectranox
+tags:
+  - attack.lateral_movement
+  - attack.t1021.002
+logsource:
+  category: process
+detection:
+  selection:
+    process_name|re|i: (psexec(svc|\.exe)|paexec\.exe)
+  selection_cmd:
+    command_line|re|i: (\\\\[^\\s]+\\(admin\$|c\$|ipc\$))
+  condition: 1 of selection*
+level: high

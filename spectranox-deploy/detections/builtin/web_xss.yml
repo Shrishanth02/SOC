@@ -1,0 +1,17 @@
+title: Cross-Site Scripting (XSS) Attempt
+id: 8e1c5a13-3b21-4ad5-9f3a-2c8e3d12b4d6
+status: stable
+description: Detects classic reflected/stored XSS payloads in web requests.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  category: web
+detection:
+  selection:
+    http_url|re|i: (<script[\s>]|onerror\s*=|onload\s*=|javascript:|<svg[\s/>]|<iframe|document\.cookie)
+  selection_msg:
+    message|contains: XSS
+  condition: 1 of selection*
+level: medium

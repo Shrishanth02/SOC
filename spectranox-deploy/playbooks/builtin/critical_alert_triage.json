@@ -1,0 +1,15 @@
+{
+  "name": "Critical Alert Auto-Triage",
+  "description": "On every CRITICAL alert: enrich primary IP, AI-summarize, open case, notify Slack.",
+  "enabled": true,
+  "trigger": {
+    "type": "alert",
+    "filter": { "severity": ["CRITICAL"] }
+  },
+  "graph": [
+    { "id": "enrich",   "action": "enrich_ip",     "input": { "ip": "${alert.entities.ips.0}" } },
+    { "id": "summary",  "action": "ai_summarize",  "input": { "alert_id": "${alert.id}" } },
+    { "id": "case",     "action": "open_case",     "input": { "title": "Auto: ${alert.title}", "severity": "CRITICAL" } },
+    { "id": "notify",   "action": "notify_slack",  "input": { "message": "CRITICAL alert ${alert.title}\nCase: ${steps.case.output.number}\n${steps.summary.output.text}" } }
+  ]
+}

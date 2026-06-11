@@ -1,0 +1,141 @@
+<?php
+/**
+ * Spectranox scheduled worker — CloudLinux/Shared-hosting friendly.
+ *
+ * Cron (every minute):
+ *   * * * * * cd /home/user/domains/example.com/public_html/soctool && /usr/bin/php cli/worker.php >> storage/logs/worker.log 2>&1
+ *
+ * Self-budgeted: bails before WORKER_BUDGET_SECONDS so CloudLinux LVE
+ * doesn't kill us mid-cycle. Each cycle drains as much queued work as it
+ * can; whatever it didn't finish gets picked up on the next minute.
+ */
+declare(strict_types=1);
+
+define('BASE_PATH', dirname(__DIR__));
+require BASE_PATH . '/config/bootstrap.php';
+
+use Spectranox\Core\{DB, Logger, RateLimit};
+use Spectranox\Modules\Detection\Correlation;
+use Spectranox\Modules\UEBA\Baseline;
+use Spectranox\Modules\Intel\FeedRunner;
+use Spectranox\Modules\Playbooks\Engine as PlaybookEngine;
+use Spectranox\Modules\Assets\Manager as Assets;
+use Spectranox\Modules\EDR\CommandQueue;
+
+$start = microtime(true);
+$budget = (int)env('WORKER_BUDGET_SECONDS', '45');
+$deadline = $start + $budget;
+
+$minute = (int)date('i');
+$hour   = (int)date('G');
+
+function remaining(float $deadline): float { return max(0, $deadline - microtime(true)); }
+function expired(float $deadline): bool    { return microtime(true) >= $deadline; }
+
+$stats = [
+    'playbook_runs'      => 0,
+    'correlation_alerts' => 0,
+    'expired_commands'   => 0,
+    'stale_agents'       => 0,
+    'ueba_baselines'     => 0,
+    'intel_imported'     => 0,
+    'retention_deleted'  => 0,
+    'aborted'            => false,
+];
+
+try {
+    // ─── Always-run, cheap ───
+    $stats['playbook_runs']    = PlaybookEngine::runQueued(25);
+    $stats['expired_commands'] = CommandQueue::expireOld();
+    $stats['stale_agents']     = Assets::markStaleAgents(15);
+    RateLimit::gc();
+
+    if (expired($deadline)) throw new \RuntimeException('budget_exhausted_early');
+
+    // ─── Correlation per tenant ───
+    // Process up to N tenants; remember where we stopped so next minute resumes
+    $stateFile = BASE_PATH . '/storage/cache/worker_cursor.json';
+    $cursor = is_file($stateFile) ? (json_decode((string)file_get_contents($stateFile), true) ?: []) : [];
+    $lastTenant = $cursor['last_tenant'] ?? '';
+
+    $tenants = DB::all("SELECT id FROM tenants WHERE status='active' AND id > :c ORDER BY id LIMIT 50", ['c' => $lastTenant]);
+    if (!$tenants && $lastTenant) {
+        // Wrapped around — reset cursor
+        $tenants = DB::all("SELECT id FROM tenants WHERE status='active' ORDER BY id LIMIT 50");
+        $cursor['last_tenant'] = '';
+    }
+
+    $processed = '';
+    foreach ($tenants as $t) {
+        if (expired($deadline)) { $stats['aborted'] = true; break; }
+        $stats['correlation_alerts'] += Correlation::run($t['id']);
+        $processed = $t['id'];
+    }
+    $cursor['last_tenant'] = $processed;
+    @file_put_contents($stateFile, json_encode($cursor));
+
+    // ─── Hourly: UEBA + intel (at minute 5 only) ───
+    if ($minute === 5 && !expired($deadline)) {
+        $stats['ueba_baselines'] = Baseline::rebuildAllTenants();
+    }
+    if ($minute === 5 && !expired($deadline)) {
+        $stats['intel_imported'] = FeedRunner::runDue();
+    }
+
+    // ─── Daily 02:10 retention — in batches so we don't hit timeout ───
+    if ($hour === 2 && $minute === 10 && !expired($deadline)) {
+        $batch = 5000;
+        $loops = 0;
+        while ($loops < 10 && !expired($deadline)) {
+            $n = DB::run(
+                "DELETE FROM events WHERE received_at < NOW() - INTERVAL :d DAY LIMIT $batch",
+                ['d' => (int)env('RETENTION_EVENTS', '90')]
+            )->rowCount();
+            $stats['retention_deleted'] += $n;
+            $loops++;
+            if ($n < $batch) break;
+        }
+        if (!expired($deadline)) {
+            $stats['retention_deleted'] += DB::run(
+                "DELETE FROM alerts WHERE created_at < NOW() - INTERVAL :d DAY",
+                ['d' => (int)env('RETENTION_ALERTS', '365')]
+            )->rowCount();
+        }
+        if (!expired($deadline)) {
+            $stats['retention_deleted'] += DB::run(
+                "DELETE FROM audit_log WHERE occurred_at < NOW() - INTERVAL :d DAY",
+                ['d' => (int)env('RETENTION_AUDIT', '2555')]
+            )->rowCount();
+        }
+    }
+
+    // ─── Log rotation — keep worker.log itself from filling the inode quota ───
+    $logFile = BASE_PATH . '/storage/logs/worker.log';
+    if (is_file($logFile) && filesize($logFile) > 50 * 1024 * 1024) {
+        @rename($logFile, $logFile . '.' . date('Ymd_His'));
+        // Also prune old rotated logs (keep last 7)
+        $rotated = glob($logFile . '.*');
+        if ($rotated && count($rotated) > 7) {
+            sort($rotated);
+            $toDelete = array_slice($rotated, 0, count($rotated) - 7);
+            foreach ($toDelete as $f) @unlink($f);
+        }
+    }
+
+    $duration = (int)((microtime(true) - $start) * 1000);
+    Logger::info('worker_cycle', $stats + ['duration_ms' => $duration, 'budget_ms' => $budget * 1000]);
+
+    fprintf(STDOUT,
+        "[%s] worker %s: runs=%d corr=%d stale=%d ueba=%d intel=%d retention=%d (%dms / budget %ds)\n",
+        date('c'),
+        $stats['aborted'] ? 'partial' : 'ok',
+        $stats['playbook_runs'], $stats['correlation_alerts'], $stats['stale_agents'],
+        $stats['ueba_baselines'], $stats['intel_imported'], $stats['retention_deleted'],
+        $duration, $budget
+    );
+
+} catch (\Throwable $e) {
+    Logger::error('worker_failed', ['err' => $e->getMessage(), 'stats' => $stats]);
+    fprintf(STDERR, "[%s] worker failed: %s\n", date('c'), $e->getMessage());
+    exit(1);
+}

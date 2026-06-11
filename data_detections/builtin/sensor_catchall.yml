@@ -1,0 +1,41 @@
+title: Web Sensor Attack (Uncategorized)
+id: 01HF000000SENSORCATCHALL01
+status: production
+description: Catch-all for sensor-flagged attacks that do not match a specific attack-type rule (XXE, SSTI, deserialization, CVE probes, recon, upload abuse, etc.). Specific types (SQLi, XSS, cmd, path, auth) get their own named alerts.
+author: Spectranox
+date: 2026/06/01
+references:
+  - https://socastra.spectranox.com
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+  filter_benign:
+    action:
+      - 'web.heartbeat'
+      - 'manual.diag'
+      - 'debug.sample'
+  filter_covered:
+    action|startswith:
+      - 'sqli'
+      - 'xss'
+      - 'cmd'
+      - 'code'
+      - 'path'
+      - 'lfi'
+      - 'rfi'
+      - 'auth'
+  condition: selection and not filter_benign and not filter_covered
+fields:
+  - src_ip
+  - http_url
+  - action
+  - message
+falsepositives:
+  - Internal scanning tools
+  - Penetration testing
+level: high
+tags:
+  - attack.t1190
+  - attack.initial_access

@@ -1,0 +1,144 @@
+<?php
+declare(strict_types=1);
+
+namespace Spectranox\Modules\Alerts;
+
+use Spectranox\Core\{DB, Ulid, Audit, Logger};
+
+/**
+ * Alert lifecycle.
+ * Dedup window: any alert with same (tenant, detection_id-or-title, primary-entity)
+ * within last 1h is bumped (hit_count++ + last_seen) rather than re-created.
+ */
+final class Manager
+{
+    public const DEDUP_WINDOW_SECONDS = 3600;
+
+    public static function createOrCorrelate(array $data): array
+    {
+        $tenantId = $data['tenant_id'];
+        $key = self::dedupKey($data);
+
+        $existing = DB::first(
+            "SELECT * FROM alerts
+              WHERE tenant_id = :t
+                AND title = :title
+                AND status NOT IN ('closed','false_positive')
+                AND last_seen > (NOW() - INTERVAL :w SECOND)
+              ORDER BY last_seen DESC LIMIT 1",
+            ['t' => $tenantId, 'title' => $data['title'], 'w' => self::DEDUP_WINDOW_SECONDS]
+        );
+
+        if ($existing) {
+            $newCount = (int)$existing['hit_count'] + 1;
+            $eventIds = json_decode((string)$existing['event_ids'], true) ?: [];
+            $eventIds = array_unique(array_merge($eventIds, $data['event_ids'] ?? []));
+            $eventIds = array_slice($eventIds, -200);
+            DB::update('alerts', [
+                'hit_count'  => $newCount,
+                'last_seen'  => date('Y-m-d H:i:s.v'),
+                'risk_score' => max((float)$existing['risk_score'], (float)$data['risk_score']),
+                'event_ids'  => json_encode($eventIds),
+            ], ['id' => $existing['id']]);
+            $existing['hit_count'] = $newCount;
+            return $existing;
+        }
+
+        $id = Ulid::generate();
+        $now = date('Y-m-d H:i:s.v');
+        $insert = [
+            'id'              => $id,
+            'tenant_id'       => $tenantId,
+            'detection_id'    => $data['detection_id'] ?? null,
+            'title'           => substr($data['title'], 0, 255),
+            'description'     => $data['description'] ?? null,
+            'severity'        => $data['severity'] ?? 'MEDIUM',
+            'status'          => 'open',
+            'risk_score'      => $data['risk_score'] ?? 0,
+            'confidence'      => $data['confidence'] ?? 50,
+            'entities'        => json_encode($data['entities'] ?? []),
+            'mitre_tactic'    => $data['mitre_tactic'] ?? null,
+            'mitre_technique' => $data['mitre_technique'] ?? null,
+            'event_ids'       => json_encode($data['event_ids'] ?? []),
+            'first_seen'      => $now,
+            'last_seen'       => $now,
+            'hit_count'       => 1,
+        ];
+        DB::insert('alerts', $insert);
+        Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
+        $insert['id'] = $id;
+        return $insert;
+    }
+
+    private static function dedupKey(array $d): string
+    {
+        $primary = ($d['entities']['ips'] ?? [''])[0]
+                ?? ($d['entities']['users'] ?? [''])[0]
+                ?? ($d['entities']['hosts'] ?? [''])[0]
+                ?? '';
+        return $d['tenant_id'] . '|' . ($d['detection_id'] ?? $d['title']) . '|' . $primary;
+    }
+
+    public static function list(string $tenantId, array $filters = []): array
+    {
+        $w = ['tenant_id = :t'];
+        $p = ['t' => $tenantId];
+
+        if (!empty($filters['status']))    { $w[] = "status = :st"; $p['st'] = $filters['status']; }
+        if (!empty($filters['severity']))  { $w[] = "severity = :sv"; $p['sv'] = $filters['severity']; }
+        if (!empty($filters['assignee'])) { $w[] = "assignee_id = :a"; $p['a'] = $filters['assignee']; }
+        if (!empty($filters['q'])) {
+            $w[] = "(title LIKE :q OR description LIKE :q)";
+            $p['q'] = '%' . $filters['q'] . '%';
+        }
+        $limit  = max(1, min(500, (int)($filters['limit'] ?? 50)));
+        $offset = max(0, (int)($filters['offset'] ?? 0));
+
+        return DB::all("SELECT id, title, severity, status, risk_score, confidence, entities,
+                               mitre_tactic, mitre_technique, hit_count, first_seen, last_seen, created_at
+                        FROM alerts WHERE " . implode(' AND ', $w) . "
+                        ORDER BY created_at DESC LIMIT $limit OFFSET $offset", $p);
+    }
+
+    public static function find(string $tenantId, string $id): ?array
+    {
+        return DB::first("SELECT * FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+    }
+
+    public static function update(string $tenantId, string $id, array $changes): bool
+    {
+        $allowed = ['status', 'assignee_id', 'notes', 'severity', 'risk_score'];
+        $clean = array_intersect_key($changes, array_flip($allowed));
+        if (!$clean) return false;
+        $n = DB::update('alerts', $clean, ['id' => $id, 'tenant_id' => $tenantId]);
+        if ($n) Audit::log('alert.updated', 'alert', $id, 'success', $clean);
+        return $n > 0;
+    }
+
+    public static function close(string $tenantId, string $id, string $reason, ?string $userId): bool
+    {
+        $n = DB::update('alerts', [
+            'status'        => 'closed',
+            'closed_at'     => date('Y-m-d H:i:s'),
+            'closed_by'     => $userId,
+            'closed_reason' => substr($reason, 0, 255),
+        ], ['id' => $id, 'tenant_id' => $tenantId]);
+        if ($n) Audit::log('alert.closed', 'alert', $id, 'success', ['reason' => $reason]);
+        return $n > 0;
+    }
+
+    public static function counts(string $tenantId): array
+    {
+        $row = DB::first(
+            "SELECT
+               SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS open,
+               SUM(CASE WHEN status IN ('triaged','in_progress') THEN 1 ELSE 0 END) AS active,
+               SUM(CASE WHEN severity='CRITICAL' AND status NOT IN ('closed','false_positive') THEN 1 ELSE 0 END) AS critical,
+               SUM(CASE WHEN severity='HIGH' AND status NOT IN ('closed','false_positive') THEN 1 ELSE 0 END) AS high,
+               SUM(CASE WHEN created_at >= (NOW() - INTERVAL 24 HOUR) THEN 1 ELSE 0 END) AS last_24h
+             FROM alerts WHERE tenant_id = :t",
+            ['t' => $tenantId]
+        );
+        return array_map(fn($v) => (int)($v ?? 0), $row ?? []);
+    }
+}
