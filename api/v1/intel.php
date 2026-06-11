@@ -6,8 +6,8 @@ if (!defined("BASE_PATH")) {
     require BASE_PATH . "/config/bootstrap.php";
 }
 
-use Spectranox\Core\{Auth, DB, Tenant, Http\Request};
-use Spectranox\Modules\Intel\{AbuseIPDB, VirusTotal, OTX, FeedRunner};
+use Spectranox\Core\{Auth, DB, Tenant, Csrf, Http\Request};
+use Spectranox\Modules\Intel\{AbuseIPDB, VirusTotal, OTX, GreyNoise, CIRCL, FeedRunner, Enrichment};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -69,12 +69,42 @@ if ($action === 'lookup') {
         $vt = $type === 'ip' ? VirusTotal::ipReport($value) : ($type === 'sha256' ? VirusTotal::fileReport($value) : ($type === 'url' ? VirusTotal::urlReport($value) : null));
         if (is_array($vt) && empty($vt['error'])) $sources[] = ['name' => 'VirusTotal', 'malicious' => (($vt['malicious'] ?? 0) > 0), 'details' => $scalarize($vt)];
     } catch (\Throwable $e) {}
+    try {
+        if ($type === 'ip') {
+            $gn = GreyNoise::lookup($value);
+            if (is_array($gn)) $sources[] = ['name' => 'GreyNoise', 'malicious' => !empty($gn['malicious']), 'details' => $scalarize($gn)];
+        }
+    } catch (\Throwable $e) {}
+    try {
+        if (in_array($type, ['sha256', 'sha1', 'md5'], true)) {
+            $cl = CIRCL::hashLookup($value);
+            if (is_array($cl)) $sources[] = ['name' => 'CIRCL hashlookup', 'malicious' => false, 'details' => $scalarize($cl)];
+        }
+    } catch (\Throwable $e) {}
 
     $malCount = count(array_filter($sources, fn($s) => !empty($s['malicious'])));
     $verdict = $malCount > 0 ? 'malicious' : ($localCount > 0 ? 'suspicious' : 'clean');
     $confidence = $malCount > 0 ? min(95, 50 + $malCount * 20) : ($localCount > 0 ? 45 : 60);
 
     echo json_encode(['value' => $value, 'type' => $type, 'sources' => $sources, 'verdict' => $verdict, 'confidence' => $confidence]);
+    return;
+}
+
+if ($action === 'enrich') {
+    // Aggregate provider reputation + composite score for an indicator (Task 7).
+    $body = $request->json() ?: [];
+    $value = trim((string)($body['value'] ?? $_GET['value'] ?? ''));
+    if ($value === '') { http_response_code(422); echo json_encode(['error' => 'missing_value']); return; }
+    $kind = (string)($body['kind'] ?? $_GET['kind'] ?? '');
+    if ($kind === '') {
+        if (preg_match('/^[0-9a-f]{64}$/i', $value)) $kind = 'sha256';
+        elseif (preg_match('/^[0-9a-f]{40}$/i', $value)) $kind = 'sha1';
+        elseif (preg_match('/^[0-9a-f]{32}$/i', $value)) $kind = 'md5';
+        elseif (filter_var($value, FILTER_VALIDATE_IP)) $kind = 'ip';
+        elseif (preg_match('~^https?://~i', $value)) $kind = 'url';
+        else $kind = 'domain';
+    }
+    echo json_encode(Enrichment::enrich($kind, $value, $tid));
     return;
 }
 

@@ -89,6 +89,11 @@ try {
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();
     }
+    // IOC aging + scoring maintenance (Task 7), hourly at minute 35.
+    if ($minute === 35 && !expired($deadline)) {
+        try { $aged = \Spectranox\Modules\Intel\Aging::run(); $stats['ioc_scored'] = $aged['scored']; $stats['ioc_retired'] = $aged['retired']; }
+        catch (\Throwable $e) { Logger::warn('ioc_aging_failed', ['err' => $e->getMessage()]); }
+    }
 
     // ─── Hourly: detection rule performance scoring (minute 15) ───
     if ($minute === 15 && !expired($deadline)) {

@@ -115,6 +115,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->delete('/iocs/{id}',           'api/v1/iocs.php?action=delete');
 
     $r->get('/intel/lookup',           'api/v1/intel.php?action=lookup');
+    $r->post('/intel/enrich',          'api/v1/intel.php?action=enrich');
     $r->post('/intel/feeds/{id}/run',  'api/v1/intel.php?action=run_feed');
 
     $r->get('/playbooks',              'api/v1/playbooks.php');

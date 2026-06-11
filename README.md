@@ -110,8 +110,10 @@ Default seeded admin: `admin@spectranox.local` / displayed once on seed.
 | SOAR | Playbook DAG engine | ✓ |
 | SOAR | Built-in actions (block_ip, email, slack, isolate_host, ai_summarize, enrich) | ✓ |
 | SOAR | Triggered automatically from alerts | ✓ |
-| TI | AbuseIPDB / VirusTotal / OTX integration | ✓ |
-| TI | Feed runner (STIX2 / CSV / plain) | ✓ |
+| TI | AbuseIPDB / VirusTotal / OTX / GreyNoise / CIRCL integration | ✓ |
+| TI | MISP + OpenCTI connectors, STIX 2.x parser, TAXII 2.1 client | ✓ |
+| TI | Feed runner (STIX2 / CSV / plain / MISP / TAXII / OpenCTI) | ✓ |
+| TI | IOC enrichment, reputation aggregation, aging + scoring | ✓ |
 | UEBA | Rolling baseline (mean/stddev) per entity+feature | ✓ |
 | UEBA | Z-score anomaly detection | ✓ |
 | AI | Alert summarization, NL hunt, rule generation, explain | ✓ |

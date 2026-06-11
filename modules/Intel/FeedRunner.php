@@ -30,25 +30,51 @@ final class FeedRunner
 
     public static function runFeed(array $feed): int
     {
+        $format = $feed['format'] ?? '';
+        // API-based connectors (Task 7) read provider config rather than a URL body.
+        if (in_array($format, ['taxii', 'misp_api', 'opencti'], true)) {
+            $config = self::config($feed);
+            $iocs = match ($format) {
+                'taxii'    => Taxii::poll($config),
+                'misp_api' => MISP::pull($config),
+                'opencti'  => OpenCTI::pull($config),
+                default    => [],
+            };
+            return self::importIocs($feed, $iocs);
+        }
+
         if (!$feed['url']) return 0;
         $body = self::fetch($feed['url']);
         if (!$body) return 0;
 
-        $iocs = match ($feed['format']) {
+        $iocs = match ($format) {
             'csv'    => self::parseCsv($body),
             'plain'  => self::parsePlain($body),
             'json'   => self::parseJson($body),
-            'stix2'  => self::parseStix2($body),
+            'stix2'  => Stix::extractIocs(json_decode($body, true) ?: []),
             'misp'   => self::parseMisp($body),
             default  => [],
         };
-        if (!$iocs) return 0;
+        return self::importIocs($feed, $iocs);
+    }
 
+    /** Provider config for API connectors: feed.config merged with url default. */
+    private static function config(array $feed): array
+    {
+        $cfg = json_decode((string)($feed['config'] ?? '{}'), true) ?: [];
+        $cfg['url'] = $cfg['url'] ?? ($feed['url'] ?? '');
+        return $cfg;
+    }
+
+    /** Persist a parsed IOC set for a feed; returns the import count. */
+    private static function importIocs(array $feed, array $iocs): int
+    {
+        if (!$iocs) return 0;
         $tid = $feed['tenant_id'] ?? null;
         $count = 0;
         foreach ($iocs as $ioc) {
             try {
-                if ($tid) Matcher::add($tid, $ioc + ['source' => $feed['provider']]);
+                if ($tid) Matcher::add($tid, $ioc + ['source' => $feed['provider'], 'scope' => 'tenant']);
                 else      self::addGlobal($ioc + ['source' => $feed['provider']]);
                 $count++;
             } catch (\Throwable) {}
@@ -120,28 +146,6 @@ final class FeedRunner
             if (is_array($item) && isset($item['value'])) {
                 $kind = $item['type'] ?? $item['kind'] ?? self::classify((string)$item['value']);
                 if ($kind) $iocs[] = ['kind' => $kind, 'value' => $item['value'], 'confidence' => $item['confidence'] ?? 60];
-            }
-        }
-        return $iocs;
-    }
-
-    private static function parseStix2(string $body): array
-    {
-        $j = json_decode($body, true);
-        if (!is_array($j) || empty($j['objects'])) return [];
-        $iocs = [];
-        foreach ($j['objects'] as $o) {
-            if (($o['type'] ?? '') !== 'indicator') continue;
-            $pattern = $o['pattern'] ?? '';
-            if (preg_match("/(ipv4-addr|ipv6-addr|domain-name|file:hashes\.'SHA-256'|url):value\s*=\s*'([^']+)'/i", $pattern, $m)) {
-                $kind = match ($m[1]) {
-                    'ipv4-addr','ipv6-addr' => 'ip',
-                    'domain-name' => 'domain',
-                    "file:hashes.'SHA-256'" => 'sha256',
-                    'url' => 'url',
-                    default => null,
-                };
-                if ($kind) $iocs[] = ['kind' => $kind, 'value' => $m[2], 'confidence' => 75];
             }
         }
         return $iocs;

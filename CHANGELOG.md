@@ -5,6 +5,32 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 7 (Threat Intelligence Platform)
+
+#### Added
+- `migrations/0005_task7_intel.sql` — `iocs.score/reputation/last_enriched_at/
+  aged`, `intel_feeds.config`, extended `intel_feeds.format` ENUM, and
+  `intel_enrichment_cache`. Additive (ENUM extension preserves existing values).
+- Connectors: `Modules\Intel\GreyNoise`, `CIRCL` (hashlookup), `MISP`
+  (restSearch), `OpenCTI` (GraphQL).
+- `Modules\Intel\Stix` — shared STIX 2.x indicator-pattern parser; `Taxii` —
+  TAXII 2.1 client (collections + object polling).
+- `Modules\Intel\Enrichment` — provider reputation aggregation + caching +
+  composite scoring; `IocScoring` — half-life aging + composite score; `Aging`
+  — worker maintenance that retires stale/expired IOCs.
+- `POST /api/v1/intel/enrich`; GreyNoise/CIRCL added to `/intel/lookup`.
+- `tests/Task7IntelTest.php` (5) and `docs/THREAT-INTEL.md`.
+
+#### Changed
+- `modules/Intel/FeedRunner.php` — `taxii`/`misp_api`/`opencti` formats via
+  per-feed `config`; STIX parsing now uses the shared `Stix` parser (removed the
+  inline `parseStix2`).
+- `api/v1/intel.php`, `config/routes.php`, `cli/worker.php` (IOC aging minute 35).
+
+#### Compatibility / rollback
+- Additive migration; existing AbuseIPDB/VT/OTX integrations and the file-feed
+  runner are unchanged. Rollback: drop migration `0005` objects.
+
 ### 2026-06-11 — Task 6 (Endpoint Agent 2.0) — ETW/eBPF Require host deployment
 
 #### Added

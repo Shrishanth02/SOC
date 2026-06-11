@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 7 — Threat Intelligence Platform** (starting). Tasks 1–6 complete
-(app-side).
+**Task 8 — Threat Hunting Platform** (starting). Tasks 1–7 complete (app-side).
 
 ## Completed tasks
+- **Task 7 — Threat Intelligence Platform (100%).** GreyNoise/CIRCL/MISP/
+  OpenCTI connectors, shared STIX 2.x parser + TAXII 2.1 client, IOC enrichment
+  with reputation aggregation + caching (`Enrichment` + `intel_enrichment_cache`),
+  IOC scoring + half-life aging (`IocScoring`, `Aging` worker pass),
+  `/api/v1/intel/enrich`, FeedRunner taxii/misp_api/opencti formats. Migration
+  `0005`, tests `tests/Task7IntelTest.php` (5), docs `docs/THREAT-INTEL.md`.
 - **Task 6 — Endpoint Agent 2.0 (app-side 100%; ETW/eBPF Require host
   deployment).** `agents/endpoint/collectors_v2.py` adds Windows Sysmon /
   Security / PowerShell / driver / WMI collectors and Linux auditd / privesc /
@@ -106,6 +111,17 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 7 files
+Added: `modules/Intel/{Stix,Taxii,GreyNoise,CIRCL,MISP,OpenCTI,IocScoring,
+Enrichment,Aging}.php`, `migrations/0005_task7_intel.sql`,
+`tests/Task7IntelTest.php`, `docs/THREAT-INTEL.md`.
+Modified: `modules/Intel/FeedRunner.php` (taxii/misp_api/opencti formats via
+`config`; STIX via shared parser; removed inline parseStix2),
+`api/v1/intel.php` (enrich action + GreyNoise/CIRCL in lookup),
+`config/routes.php` (intel/enrich), `cli/worker.php` (IOC aging minute 35).
+Migration `0005`: `iocs.score/reputation/last_enriched_at/aged`,
+`intel_feeds.config`, extended `intel_feeds.format` ENUM, `intel_enrichment_cache`.
+
 ## Task 6 files
 Added: `agents/endpoint/collectors_v2.py`, `agents/endpoint/sysmon-config.xml`,
 `data_detections/builtin/{win_service_install,win_driver_load_unsigned,
@@ -186,7 +202,6 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 7 (Threat Intelligence Platform): add MISP, OpenCTI, CIRCL, GreyNoise
-   connectors; STIX/TAXII client; IOC enrichment/reputation/aging/scoring
-   pipeline. Build on existing `Modules\Intel\*` + `iocs`/`intel_feeds` without
-   breaking current AbuseIPDB/VT/OTX integrations.
+1. Task 8 (Threat Hunting Platform): add Sigma search, IOC hunt, timeline hunt,
+   ATT&CK hunt, and entity hunt to the existing KQL-lite hunt. Build on
+   `api/v1/hunt.php` + `views/hunt.php` without breaking the current search.

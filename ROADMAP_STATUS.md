@@ -17,7 +17,7 @@ Last assessed: 2026-06-11
 | 4 | UEBA 2.0 | ✅ Complete | 100% |
 | 5 | OpenSearch Security Data Lake | ✅ App-side complete (infra) | 100%* |
 | 6 | Endpoint Agent 2.0 | ✅ App-side complete (host facilities) | 100%* |
-| 7 | Threat Intelligence Platform | Partial | 40% |
+| 7 | Threat Intelligence Platform | ✅ Complete | 100% |
 | 8 | Threat Hunting Platform | Partial | 40% |
 | 9 | SOAR Enterprise | Partial | 45% |
 | 10 | Advanced Case Management | Partial (baseline strong) | 60% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~60%** (weighted average of application-side scope).
+**Overall project completion: ~64%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -124,11 +124,17 @@ telemetry; Sysmon baseline config; `docs/ENDPOINT-AGENT.md`; tests
 **ETW real-time consumers and eBPF Require host deployment** (Sysmon/auditd are
 the production-supported channels the agent consumes).
 
-### Task 7 — Threat Intelligence Platform — 40%
-Present: AbuseIPDB/VirusTotal/OTX integrations, feed runner (STIX2/CSV/plain),
-`iocs` + `intel_feeds` tables.
-Remaining: MISP, OpenCTI, CIRCL, GreyNoise connectors; TAXII client/server;
-IOC aging/scoring/reputation pipeline.
+### Task 7 — Threat Intelligence Platform — ✅ 100% Complete
+Baseline: AbuseIPDB/VirusTotal/OTX, feed runner (STIX2/CSV/plain/misp),
+`iocs` + `intel_feeds`.
+Delivered: GreyNoise, CIRCL hashlookup, MISP REST, and OpenCTI GraphQL
+connectors; shared STIX 2.x parser (`Stix`) + TAXII 2.1 client (`Taxii`);
+IOC enrichment with provider reputation aggregation + caching (`Enrichment` +
+`intel_enrichment_cache`); IOC scoring + half-life aging (`IocScoring`) with a
+worker maintenance pass that retires stale/expired indicators (`Aging`);
+`/api/v1/intel/enrich` + GreyNoise/CIRCL in lookup; FeedRunner `taxii`/
+`misp_api`/`opencti` formats via per-feed `config`. Migration `0005`, tests
+`tests/Task7IntelTest.php` (5), docs `docs/THREAT-INTEL.md`.
 
 ### Task 8 — Threat Hunting Platform — 40%
 Present: KQL-lite hunt endpoint + SSE stream + UI.
