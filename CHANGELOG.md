@@ -5,6 +5,26 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 16 (Security Hardening)
+
+#### Added
+- `core/Ssrf.php` — SSRF guard: blocks non-HTTP(S) schemes and hosts resolving
+  to private/loopback/link-local/cloud-metadata addresses; `guardedCurl`
+  disables redirects + pins protocols.
+- `core/SecretScanner.php` + `cli/security_scan.php` — secret detection, PHP/
+  extension dependency audit, and supply-chain reporting (CI/pre-commit gate).
+- `docs/SECURITY-HARDENING.md` — controls + OWASP Top 10 (2021) attestation.
+- `tests/Task16HardeningTest.php` (4).
+
+#### Changed
+- `modules/Intel/FeedRunner.php` — feed fetch now SSRF-guarded.
+- `core/Webhook.php` — webhook URLs SSRF-validated; redirects disabled; HTTP/
+  HTTPS only.
+
+#### Compatibility
+- No DB migration; additive controls only. Existing CSP/HSTS/CSRF/secure-cookie/
+  prepared-statement protections unchanged.
+
 ### 2026-06-11 — Task 15 (Enterprise Integrations)
 
 #### Added

@@ -176,6 +176,9 @@ The codebase is shaped so you can lift-and-shift heavy components without rewrit
 - Audit log signed per-record with HMAC chain
 - File uploads validated by magic bytes, stored outside web root, scanned for known-bad
 - Rate limiting per-IP and per-user
+- SSRF protection on all user-controllable outbound URLs (feeds, webhooks)
+- Secret detection + dependency/supply-chain audit (`php cli/security_scan.php`)
+- OWASP Top 10 (2021) attestation in `docs/SECURITY-HARDENING.md`
 
 ## License
 

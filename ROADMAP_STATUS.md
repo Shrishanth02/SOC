@@ -25,14 +25,14 @@ Last assessed: 2026-06-11
 | 13 | Enterprise Dashboard | ✅ Complete | 100% |
 | 14 | MSSP Multi-Tenant Platform | ✅ Complete | 100% |
 | 15 | Enterprise Integrations | ✅ Complete | 100% |
-| 16 | Security Hardening | Partial (baseline strong) | 55% |
+| 16 | Security Hardening | ✅ Complete | 100% |
 | 17 | Performance & Scale | Not started (infra) | 15% |
 | 18 | Compliance & Governance | Partial | 30% |
 | 19 | Documentation & README Modernization | Partial | 40% |
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~84%** (weighted average of application-side scope).
+**Overall project completion: ~87%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -200,11 +200,15 @@ usage-aware. Live API polling is connection-config-dependent (point a shipper at
 the endpoint). Tests `tests/Task15IntegrationsTest.php` (6), docs
 `docs/INTEGRATIONS.md`. No DB migration.
 
-### Task 16 — Security Hardening — 55%
-Present: CSP/HSTS/XFO/Referrer-Policy, secure cookies, CSRF double-submit,
-prepared-only DB layer (SQLi-resistant), HTTPS enforcement, rate limiting.
-Remaining: SSRF protection layer, dependency scanning, secret detection in CI,
-supply-chain controls, formal OWASP Top 10 attestation.
+### Task 16 — Security Hardening — ✅ 100% Complete
+Baseline: CSP/HSTS/XFO/Referrer-Policy, secure cookies, CSRF double-submit,
+prepared-only DB (SQLi-resistant), HTTPS enforcement, rate limiting.
+Delivered: SSRF protection (`core/Ssrf.php`, applied to feed fetch + webhooks;
+blocks private/metadata + disables redirects), secret detection
+(`core/SecretScanner.php` + `cli/security_scan.php`), dependency/extension audit,
+supply-chain reporting (zero third-party Composer deps), and an OWASP Top 10
+attestation (`docs/SECURITY-HARDENING.md`). Tests `tests/Task16HardeningTest.php`
+(4). No DB migration.
 
 ### Task 17 — Performance & Scale — 15% (Requires VPS/Container Infrastructure)
 Present: single cron worker dispatch loop.

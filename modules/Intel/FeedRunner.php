@@ -98,17 +98,9 @@ final class FeedRunner
 
     private static function fetch(string $url): ?string
     {
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 30,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_USERAGENT      => 'Spectranox-IntelFeed/1.0',
-        ]);
-        $b = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        return ($b === false || $code >= 400) ? null : (string)$b;
+        // SSRF guard (Task 16): feed URLs are operator-supplied and could point
+        // at internal services / cloud metadata. Validate + no redirects.
+        return \Spectranox\Core\Ssrf::guardedCurl($url, ['timeout' => 30, 'ua' => 'Spectranox-IntelFeed/1.0']);
     }
 
     private static function parsePlain(string $body): array

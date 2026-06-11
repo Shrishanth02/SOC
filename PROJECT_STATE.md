@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 16 — Security Hardening** (starting). Tasks 1–11, 13–15 complete
+**Task 17 — Performance & Scale** (starting). Tasks 1–11, 13–16 complete
 (app-side). (Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 16 — Security Hardening (100%).** SSRF protection (`core/Ssrf.php` on
+  feed fetch + webhooks), secret detection (`core/SecretScanner.php` +
+  `cli/security_scan.php`), dependency/extension audit, supply-chain reporting,
+  OWASP Top 10 attestation. Tests `tests/Task16HardeningTest.php` (4), docs
+  `docs/SECURITY-HARDENING.md`. No migration.
 - **Task 15 — Enterprise Integrations (100%).** Unified ingestion framework
   (`Modules\Integrations\Normalizer`) with parsers for AWS/Azure/GCP/M365/
   Defender/CrowdStrike/Okta/Duo/Palo Alto/Fortinet/Check Point/Cisco ASA →
@@ -145,6 +150,12 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 16 files
+Added: `core/Ssrf.php`, `core/SecretScanner.php`, `cli/security_scan.php`,
+`tests/Task16HardeningTest.php`, `docs/SECURITY-HARDENING.md`.
+Modified: `modules/Intel/FeedRunner.php` (SSRF-guarded fetch), `core/Webhook.php`
+(SSRF guard + no redirects + protocol pin). No DB migration.
 
 ## Task 15 files
 Added: `modules/Integrations/Normalizer.php`, `api/v1/integrations.php`,
@@ -288,6 +299,7 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 16 (Security Hardening): SSRF protection, secret detection, dependency
-   scanning, supply-chain controls, and an OWASP Top 10 attestation on top of
-   the existing CSP/HSTS/CSRF/prepared-statements baseline.
+1. Task 17 (Performance & Scale): event-queue architecture (Kafka / Redis
+   Streams), worker clusters, distributed processing, horizontal scaling —
+   application-side queue abstraction + worker-claim model; runtime brokers
+   **Require VPS/Container Infrastructure**.

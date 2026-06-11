@@ -8,9 +8,16 @@ final class Webhook
 {
     public static function post(string $url, array $payload, array $headers = [], int $retries = 3): array
     {
+        // SSRF guard (Task 16): webhook URLs are user-supplied.
+        $v = Ssrf::validate($url);
+        if (!$v['ok']) {
+            Logger::warn('webhook_ssrf_blocked', ['url' => $url, 'reason' => $v['reason'] ?? '']);
+            return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'ssrf_blocked'];
+        }
+
         $hdrs = array_merge(['Content-Type' => 'application/json'], $headers);
         $hList = [];
-        foreach ($hdrs as $k => $v) $hList[] = "$k: $v";
+        foreach ($hdrs as $k => $v2) $hList[] = "$k: $v2";
 
         for ($i = 0; $i < $retries; $i++) {
             $ch = curl_init($url);
@@ -21,8 +28,10 @@ final class Webhook
                 CURLOPT_HTTPHEADER     => $hList,
                 CURLOPT_TIMEOUT        => 10,
                 CURLOPT_CONNECTTIMEOUT => 5,
+                CURLOPT_FOLLOWLOCATION => false,
                 CURLOPT_SSL_VERIFYPEER => true,
                 CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
                 CURLOPT_USERAGENT      => 'Spectranox-Webhook/1.0',
             ]);
             $body = curl_exec($ch);
