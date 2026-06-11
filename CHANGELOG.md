@@ -5,6 +5,24 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 8 (Threat Hunting Platform)
+
+#### Added
+- `Modules\Hunt\HuntEngine` — five hunt modes: `sigma` (compile a pasted Sigma
+  rule against recent events), `ioc` (hunt IOC values or the IOC database),
+  `timeline` (chronological entity timeline), `attack` (technique/tactic →
+  events + alerts), `entity` (activity profile + related entities + IOC match).
+- `tests/Task8HuntTest.php` (2), `docs/THREAT-HUNTING.md`.
+
+#### Changed
+- `api/v1/hunt.php` — `mode` routing for the new hunt types; the default/absent
+  mode keeps the original KQL-lite path unchanged.
+- `views/hunt.php` — mode tabs (KQL/Sigma/IOC/Timeline/ATT&CK/Entity), a Sigma
+  YAML textarea, an entity-type selector, and an entity profile card.
+
+#### Compatibility
+- No DB migration; no API/route removed. Existing KQL-lite hunts unchanged.
+
 ### 2026-06-11 — Task 7 (Threat Intelligence Platform)
 
 #### Added

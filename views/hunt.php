@@ -7,17 +7,30 @@ ob_start();
 <div x-data="hunt()" x-init="init()" class="space-y-4">
 
   <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2 flex-wrap">
       <h2 class="text-sm font-semibold text-white">Threat Hunting</h2>
-      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">KQL-lite</span>
+      <div class="flex gap-1">
+        <template x-for="m in modes" :key="m.id">
+          <button @click="mode=m.id; results=[]; entitySummary=null; searched=false"
+                  :class="mode===m.id ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30' : 'text-slate-400 border-transparent hover:text-white'"
+                  class="text-[11px] px-2.5 py-1 border rounded-full font-semibold" x-text="m.label"></button>
+        </template>
+      </div>
+      <span x-show="['timeline','entity'].includes(mode)" class="flex items-center gap-1">
+        <select x-model="entityType" class="text-[11px] bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-300"><option value="ip">IP</option><option value="user">User</option><option value="host">Host</option></select>
+      </span>
     </div>
+
+    <textarea x-show="mode==='sigma'" x-model="sigmaRule" spellcheck="false" rows="6"
+              placeholder="Paste a Sigma rule (YAML)…&#10;title: My Hunt&#10;logsource:&#10;  category: process&#10;detection:&#10;  sel:&#10;    process_name|contains: powershell&#10;  condition: sel"
+              class="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-cyan-500"></textarea>
 
     <!-- One aligned row: input + time range + Run + Ask AI (all h-11) -->
     <div class="flex items-center gap-2">
       <div class="relative flex-1">
         <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
-        <input x-model="query" @keydown.enter.prevent="search()" type="text" spellcheck="false"
-               placeholder="category:web   action:sqli*   severity:CRITICAL   src_ip:106.222.*"
+        <input x-model="query" @keydown.enter.prevent="search()" type="text" spellcheck="false" x-show="mode!=='sigma'"
+               :placeholder="placeholder()"
                class="w-full h-11 bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
       </div>
       <select x-model="timeRange" @change="search()" class="h-11 bg-slate-800 border border-slate-700 rounded-lg px-3 text-xs text-slate-300 shrink-0">
@@ -39,6 +52,21 @@ ob_start();
       <template x-for="ex in examples" :key="ex.q">
         <button @click="query = ex.q; search()" class="text-[11px] px-2.5 py-1 bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-300 border border-slate-700 hover:border-cyan-500/30 rounded-full text-slate-400 transition" x-text="ex.label"></button>
       </template>
+    </div>
+  </div>
+
+  <!-- Entity hunt summary -->
+  <div x-show="entitySummary" class="bg-slate-900/60 border border-cyan-500/20 rounded-xl p-4">
+    <div class="text-sm font-semibold text-white mb-2">Entity profile · <span class="font-mono text-cyan-300" x-text="entitySummary && entitySummary.entity"></span></div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+      <div><div class="text-[10px] uppercase tracking-widest text-slate-500">Events</div><div class="text-lg font-bold text-white" x-text="entitySummary && entitySummary.summary ? entitySummary.summary.c : 0"></div></div>
+      <div><div class="text-[10px] uppercase tracking-widest text-slate-500">High/Crit</div><div class="text-lg font-bold text-amber-300" x-text="entitySummary && entitySummary.summary ? (entitySummary.summary.high_sev||0) : 0"></div></div>
+      <div><div class="text-[10px] uppercase tracking-widest text-slate-500">First seen</div><div class="text-[11px] font-mono text-slate-300" x-text="entitySummary && entitySummary.summary ? (entitySummary.summary.first_seen||'').substring(0,16) : ''"></div></div>
+      <div><div class="text-[10px] uppercase tracking-widest text-slate-500">IOC match</div><div class="text-[11px]" x-text="entitySummary && entitySummary.ioc ? (entitySummary.ioc.kind+' ('+entitySummary.ioc.severity+')') : 'none'"></div></div>
+    </div>
+    <div class="mt-2 flex gap-1 flex-wrap" x-show="entitySummary && entitySummary.related_entities && entitySummary.related_entities.length">
+      <span class="text-[10px] text-slate-500">Related:</span>
+      <template x-for="re in (entitySummary ? entitySummary.related_entities : [])" :key="re"><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-200 font-mono" x-text="re"></span></template>
     </div>
   </div>
 
@@ -86,6 +114,20 @@ ob_start();
 function hunt() {
   return {
     query: '', timeRange: '720', results: [], running: false, searched: false, selected: null,
+    mode: 'kql', sigmaRule: '', entityType: 'ip', entitySummary: null,
+    modes: [
+      { id:'kql', label:'KQL' }, { id:'sigma', label:'Sigma' }, { id:'ioc', label:'IOC' },
+      { id:'timeline', label:'Timeline' }, { id:'attack', label:'ATT&CK' }, { id:'entity', label:'Entity' },
+    ],
+    placeholder() {
+      return ({
+        kql:'category:web   action:sqli*   severity:CRITICAL   src_ip:106.222.*',
+        ioc:'1.2.3.4  or paste a value; empty = hunt your IOC database',
+        timeline:'entity value (e.g. 10.0.0.5 / alice / WEB01)',
+        attack:'T1059  or  T1059.001  or a tactic name (Execution)',
+        entity:'entity value (e.g. 10.0.0.5 / alice / WEB01)',
+      })[this.mode] || '';
+    },
     examples: [
       { label:'All web attacks', q:'category:web' },
       { label:'SQL injection',   q:'action:sqli*' },
@@ -97,11 +139,19 @@ function hunt() {
     ],
     init() {},
     async search() {
-      this.running = true; this.searched = true;
+      this.running = true; this.searched = true; this.entitySummary = null;
+      const hours = parseInt(this.timeRange);
+      let payload = { mode:this.mode, hours, window:hours, limit:500 };
+      if (this.mode === 'kql')         payload.q = this.query;
+      else if (this.mode === 'sigma')  payload.rule = this.sigmaRule;
+      else if (this.mode === 'ioc')    payload.values = this.query ? this.query.split(/[\s,]+/).filter(Boolean) : [];
+      else if (this.mode === 'attack') payload.value = this.query;
+      else { payload.type = this.entityType; payload.value = this.query; } // timeline / entity
       try {
-        const r = await fetch('/api/v1/hunt', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body:JSON.stringify({ q:this.query, window:parseInt(this.timeRange), limit:500 }) });
+        const r = await fetch('/api/v1/hunt', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body:JSON.stringify(payload) });
         const j = r.ok ? await r.json() : { data: [], error: 'http_' + r.status };
-        this.results = j.data || [];
+        if (this.mode === 'entity') { this.entitySummary = j; this.results = []; }
+        else { this.results = j.data || []; }
         if (j.error) console.warn('Hunt error:', j.error, j.message || '');
       } catch (e) { this.results = []; console.warn('Hunt request failed', e); }
       this.running = false;

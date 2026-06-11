@@ -9,6 +9,7 @@ if (!defined("BASE_PATH")) {
 }
 
 use Spectranox\Core\{Auth, DB, Tenant, Http\Request};
+use Spectranox\Modules\Hunt\HuntEngine;
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -23,6 +24,28 @@ $body  = $request->json();
 $query = (string)($body['q'] ?? $body['query'] ?? $_GET['q'] ?? '');
 $limit = max(1, min(1000, (int)($body['limit'] ?? $_GET['limit'] ?? 300)));
 $win   = (int)($body['window'] ?? $_GET['window'] ?? 0);
+
+// Advanced hunt modes (Task 8). Default/absent mode keeps the KQL-lite path.
+$mode  = (string)($body['mode'] ?? $_GET['mode'] ?? 'kql');
+$hours = max(1, min(8760, (int)($body['hours'] ?? $_GET['hours'] ?? ($win > 0 ? $win : 168))));
+if ($mode !== 'kql' && $mode !== '') {
+    try {
+        $result = match ($mode) {
+            'sigma'    => HuntEngine::sigmaSearch($tid, (string)($body['rule'] ?? $body['yaml'] ?? $query), $hours, $limit),
+            'ioc'      => HuntEngine::iocHunt($tid, (array)($body['values'] ?? array_filter([$query])), $hours, $limit),
+            'timeline' => HuntEngine::timeline($tid, (string)($body['type'] ?? 'ip'), (string)($body['value'] ?? $query), $hours, $limit),
+            'attack'   => HuntEngine::attackHunt($tid, (string)($body['value'] ?? $query), $hours, $limit),
+            'entity'   => HuntEngine::entityHunt($tid, (string)($body['type'] ?? 'ip'), (string)($body['value'] ?? $query), $hours),
+            default    => null,
+        };
+        if ($result === null) { http_response_code(422); echo json_encode(['error' => 'unknown_mode']); return; }
+        echo json_encode($result);
+    } catch (\Throwable $e) {
+        http_response_code(422);
+        echo json_encode(['error' => 'hunt_failed', 'message' => $e->getMessage(), 'data' => []]);
+    }
+    return;
+}
 
 // Real column list so we never reference a column that doesn't exist.
 $cols = array_column(DB::all("SHOW COLUMNS FROM events"), 'Field');

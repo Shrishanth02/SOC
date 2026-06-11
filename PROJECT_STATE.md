@@ -9,9 +9,13 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 8 — Threat Hunting Platform** (starting). Tasks 1–7 complete (app-side).
+**Task 9 — SOAR Enterprise** (starting). Tasks 1–8 complete (app-side).
 
 ## Completed tasks
+- **Task 8 — Threat Hunting Platform (100%).** `Modules\Hunt\HuntEngine` adds
+  Sigma search, IOC hunt, timeline, ATT&CK hunt, and entity hunt; `/api/v1/hunt`
+  mode routing (KQL default unchanged); `/hunt` UI mode tabs + entity profile.
+  Tests `tests/Task8HuntTest.php` (2), docs `docs/THREAT-HUNTING.md`. No migration.
 - **Task 7 — Threat Intelligence Platform (100%).** GreyNoise/CIRCL/MISP/
   OpenCTI connectors, shared STIX 2.x parser + TAXII 2.1 client, IOC enrichment
   with reputation aggregation + caching (`Enrichment` + `intel_enrichment_cache`),
@@ -111,6 +115,12 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 8 files
+Added: `modules/Hunt/HuntEngine.php`, `tests/Task8HuntTest.php`,
+`docs/THREAT-HUNTING.md`.
+Modified: `api/v1/hunt.php` (mode routing; KQL default preserved),
+`views/hunt.php` (mode tabs, Sigma textarea, entity profile card). No DB migration.
+
 ## Task 7 files
 Added: `modules/Intel/{Stix,Taxii,GreyNoise,CIRCL,MISP,OpenCTI,IocScoring,
 Enrichment,Aging}.php`, `migrations/0005_task7_intel.sql`,
@@ -202,6 +212,7 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 8 (Threat Hunting Platform): add Sigma search, IOC hunt, timeline hunt,
-   ATT&CK hunt, and entity hunt to the existing KQL-lite hunt. Build on
-   `api/v1/hunt.php` + `views/hunt.php` without breaking the current search.
+1. Task 9 (SOAR Enterprise): visual playbook builder, Jira/ServiceNow
+   connectors, and response actions (block IP, disable user, isolate endpoint,
+   kill process, quarantine file, create ticket, notify). Build on the existing
+   `Modules\Playbooks\{Engine,Actions}` without breaking current playbooks.

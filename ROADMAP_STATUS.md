@@ -18,7 +18,7 @@ Last assessed: 2026-06-11
 | 5 | OpenSearch Security Data Lake | ✅ App-side complete (infra) | 100%* |
 | 6 | Endpoint Agent 2.0 | ✅ App-side complete (host facilities) | 100%* |
 | 7 | Threat Intelligence Platform | ✅ Complete | 100% |
-| 8 | Threat Hunting Platform | Partial | 40% |
+| 8 | Threat Hunting Platform | ✅ Complete | 100% |
 | 9 | SOAR Enterprise | Partial | 45% |
 | 10 | Advanced Case Management | Partial (baseline strong) | 60% |
 | 11 | Asset & Attack Surface Management | Partial | 25% |
@@ -32,7 +32,7 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~64%** (weighted average of application-side scope).
+**Overall project completion: ~67%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -136,9 +136,14 @@ worker maintenance pass that retires stale/expired indicators (`Aging`);
 `misp_api`/`opencti` formats via per-feed `config`. Migration `0005`, tests
 `tests/Task7IntelTest.php` (5), docs `docs/THREAT-INTEL.md`.
 
-### Task 8 — Threat Hunting Platform — 40%
-Present: KQL-lite hunt endpoint + SSE stream + UI.
-Remaining: Sigma search, IOC hunt, timeline hunt, ATT&CK hunt, entity hunt.
+### Task 8 — Threat Hunting Platform — ✅ 100% Complete
+Baseline: KQL-lite hunt endpoint + UI.
+Delivered: `Modules\Hunt\HuntEngine` with Sigma search (pasted rule → matches),
+IOC hunt (values or the IOC database), timeline reconstruction, ATT&CK hunt
+(technique/tactic → events + alerts), and entity hunt (activity profile +
+related entities + IOC match). `/api/v1/hunt` mode routing (default KQL path
+unchanged); `/hunt` UI mode tabs + entity profile card. Tests
+`tests/Task8HuntTest.php` (2), docs `docs/THREAT-HUNTING.md`. No DB migration.
 
 ### Task 9 — SOAR Enterprise — 45%
 Present: playbook DAG engine, built-in actions, alert-triggered runs, webhook
