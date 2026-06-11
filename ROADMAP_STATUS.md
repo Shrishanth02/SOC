@@ -16,7 +16,7 @@ Last assessed: 2026-06-11
 | 3 | Correlation Engine 2.0 | ✅ Complete | 100% |
 | 4 | UEBA 2.0 | ✅ Complete | 100% |
 | 5 | OpenSearch Security Data Lake | ✅ App-side complete (infra) | 100%* |
-| 6 | Endpoint Agent 2.0 | Partial | 25% |
+| 6 | Endpoint Agent 2.0 | ✅ App-side complete (host facilities) | 100%* |
 | 7 | Threat Intelligence Platform | Partial | 40% |
 | 8 | Threat Hunting Platform | Partial | 40% |
 | 9 | SOAR Enterprise | Partial | 45% |
@@ -32,8 +32,9 @@ Last assessed: 2026-06-11
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~56%** (weighted average of application-side scope).
-`*` = application side complete; runtime **Requires VPS/Container Infrastructure**.
+**Overall project completion: ~60%** (weighted average of application-side scope).
+`*` = application side complete; some runtime facilities **Require VPS/Container
+Infrastructure** or **host deployment** (ETW/eBPF).
 
 ---
 
@@ -110,11 +111,18 @@ profile (OpenSearch + Dashboards), env switches. Tests `tests/Task5SearchTest.ph
 Runtime OpenSearch cluster is **Requires VPS/Container Infrastructure**; MySQL
 remains the source of truth and the default backend.
 
-### Task 6 — Endpoint Agent 2.0 — 25%
-Present: cross-platform Python agent, command queue (isolate/kill/quarantine/…).
-Remaining: Windows ETW/Sysmon/registry/service/driver/PowerShell/WMI collectors;
-Linux auditd + eBPF telemetry; privilege-escalation detection.
-**eBPF/ETW collectors Require host-level deployment.**
+### Task 6 — Endpoint Agent 2.0 — ✅ App-side complete (host facilities)
+Baseline: cross-platform Python agent + command queue (isolate/kill/quarantine).
+Delivered: `collectors_v2.py` — Windows Sysmon (process/network/driver/image/
+registry/WMI/DNS), Security-log service install (7045) + scheduled task (4698),
+PowerShell script-block (4104), driver-diff, WMI persistence enumeration; Linux
+auditd execve/identity, privilege-escalation (sudo + setuid), eBPF execve snoop.
+Capability-gated + defensive. Server telemetry preserves extra fields in
+`events.raw`; data-lake write-through added. Built-in Sigma rules for the new
+telemetry; Sysmon baseline config; `docs/ENDPOINT-AGENT.md`; tests
+`tests/Task6AgentTest.php` (5).
+**ETW real-time consumers and eBPF Require host deployment** (Sysmon/auditd are
+the production-supported channels the agent consumes).
 
 ### Task 7 — Threat Intelligence Platform — 40%
 Present: AbuseIPDB/VirusTotal/OTX integrations, feed runner (STIX2/CSV/plain),

@@ -1,0 +1,19 @@
+title: WMI Event Subscription Persistence
+id: b1c2d3e4-3333-4aaa-9bbb-aa0011223344
+status: stable
+description: A WMI permanent event subscription (__EventFilter / consumer / binding) was observed. A stealthy, fileless persistence technique.
+author: Spectranox
+tags:
+  - attack.persistence
+  - attack.t1546.003
+logsource:
+  category: wmi
+detection:
+  selection:
+    action:
+      - wmi_persistence
+      - wmi_filter
+      - wmi_consumer
+      - wmi_binding
+  condition: selection
+level: high

@@ -1,0 +1,16 @@
+title: Windows Service Installed
+id: b1c2d3e4-1111-4aaa-9bbb-aa0011223344
+status: stable
+description: A new Windows service was installed (Security 7045 / Sysmon). Common persistence and lateral-movement TTP (e.g. PsExec, malicious service).
+author: Spectranox
+tags:
+  - attack.persistence
+  - attack.t1543.003
+  - attack.privilege_escalation
+logsource:
+  category: service
+detection:
+  selection:
+    action: service_installed
+  condition: selection
+level: medium

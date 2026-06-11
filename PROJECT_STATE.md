@@ -9,9 +9,17 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 6 — Endpoint Agent 2.0** (starting). Tasks 1–5 application-side complete.
+**Task 7 — Threat Intelligence Platform** (starting). Tasks 1–6 complete
+(app-side).
 
 ## Completed tasks
+- **Task 6 — Endpoint Agent 2.0 (app-side 100%; ETW/eBPF Require host
+  deployment).** `agents/endpoint/collectors_v2.py` adds Windows Sysmon /
+  Security / PowerShell / driver / WMI collectors and Linux auditd / privesc /
+  eBPF collectors (capability-gated, defensive). Server telemetry preserves
+  extra fields in `events.raw`; data-lake write-through added to the agent
+  path. New built-in Sigma rules + Sysmon baseline config. Tests
+  `tests/Task6AgentTest.php` (5), docs `docs/ENDPOINT-AGENT.md`. No DB migration.
 - **Task 5 — OpenSearch Security Data Lake (app-side 100%, Requires
   VPS/Container Infrastructure).** `core/OpenSearch.php` client, unified
   `Modules\Search\SearchService` facade + MySQL fallback, ingestion
@@ -98,6 +106,15 @@ Modified:
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
 
+## Task 6 files
+Added: `agents/endpoint/collectors_v2.py`, `agents/endpoint/sysmon-config.xml`,
+`data_detections/builtin/{win_service_install,win_driver_load_unsigned,
+win_wmi_persistence,linux_privesc_setuid}.yml`, `tests/Task6AgentTest.php`,
+`docs/ENDPOINT-AGENT.md`.
+Modified: `agents/endpoint/agent.py` (optional v2 import + loop wiring, batch
+posting, version 2.1.0), `api/v1/agent.php` (data-lake write-through). No DB
+migration (events.raw already carries extended fields).
+
 ## Task 5 files
 Added: `core/OpenSearch.php`, `modules/Search/SearchService.php`,
 `api/v1/search.php`, `views/datalake.php`, `deploy/opensearch/*`
@@ -169,9 +186,7 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 6 (Endpoint Agent 2.0): extend the Python agent + server-side
-   collectors/parsers for Windows (ETW/Sysmon/registry/service/driver/
-   PowerShell/WMI) and Linux (auditd/eBPF, privilege-escalation detection),
-   with real-time telemetry + remote response. Host-level collectors (ETW/eBPF)
-   are **Requires host deployment**; build the agent capability + ingestion
-   normalization + server config now.
+1. Task 7 (Threat Intelligence Platform): add MISP, OpenCTI, CIRCL, GreyNoise
+   connectors; STIX/TAXII client; IOC enrichment/reputation/aging/scoring
+   pipeline. Build on existing `Modules\Intel\*` + `iocs`/`intel_feeds` without
+   breaking current AbuseIPDB/VT/OTX integrations.

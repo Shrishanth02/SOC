@@ -1,0 +1,21 @@
+title: Unsigned Kernel Driver Loaded
+id: b1c2d3e4-2222-4aaa-9bbb-aa0011223344
+status: stable
+description: An unsigned or newly-appearing kernel driver was loaded (Sysmon EID 6 / driverquery diff). Possible BYOVD or rootkit.
+author: Spectranox
+tags:
+  - attack.privilege_escalation
+  - attack.t1543.003
+  - attack.defense_evasion
+  - attack.t1014
+logsource:
+  category: driver
+detection:
+  loaded:
+    category: driver
+  unsigned:
+    message|contains: unsigned
+  newdriver:
+    action: driver_loaded_new
+  condition: loaded and (unsigned or newdriver)
+level: high

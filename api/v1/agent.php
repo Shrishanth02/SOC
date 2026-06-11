@@ -48,6 +48,8 @@ switch ($action) {
                 $ev['source'] = 'endpoint_agent';
                 $row = (require __DIR__ . '/_normalize.php')($ev, $tid, $assetId);
                 $row['id'] = DB::insert('events', $row);
+                // Write-through to the data lake when enabled (Task 5; no-op default).
+                \Spectranox\Modules\Search\SearchService::indexEvent($row);
                 $alerts += count(array_filter($engine->processEvent($row)));
                 $accepted++;
             } catch (\Throwable $e) {

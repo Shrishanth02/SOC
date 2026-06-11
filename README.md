@@ -105,6 +105,8 @@ Default seeded admin: `admin@spectranox.local` / displayed once on seed.
 | EDR | Process / network / file / persistence telemetry | ✓ |
 | EDR | Response actions: isolate, kill, quarantine, collect | ✓ |
 | EDR | MITRE ATT&CK mapping | ✓ |
+| EDR | Windows Sysmon / Security / PowerShell / driver / WMI collectors | ✓ |
+| EDR | Linux auditd / privilege-escalation / eBPF collectors | ✓ |
 | SOAR | Playbook DAG engine | ✓ |
 | SOAR | Built-in actions (block_ip, email, slack, isolate_host, ai_summarize, enrich) | ✓ |
 | SOAR | Triggered automatically from alerts | ✓ |

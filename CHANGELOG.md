@@ -5,6 +5,31 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 6 (Endpoint Agent 2.0) — ETW/eBPF Require host deployment
+
+#### Added
+- `agents/endpoint/collectors_v2.py` — advanced, capability-gated collectors:
+  Windows Sysmon (process/network/driver/image/registry/WMI/DNS), Security-log
+  service install (7045) + scheduled task (4698), PowerShell script-block
+  (4104), driver-diff, WMI persistence enumeration; Linux auditd execve/
+  identity, privilege escalation (sudo + recent setuid), and eBPF execve snoop.
+- `agents/endpoint/sysmon-config.xml` — minimal Sysmon baseline.
+- Built-in Sigma rules: `win_service_install`, `win_driver_load_unsigned`,
+  `win_wmi_persistence`, `linux_privesc_setuid`.
+- `tests/Task6AgentTest.php` (5), `docs/ENDPOINT-AGENT.md`.
+
+#### Changed
+- `agents/endpoint/agent.py` — optional `collectors_v2` import + loop wiring,
+  500-event batched posting, agent version 2.1.0. Base agent unchanged if v2 or
+  a host facility is absent.
+- `api/v1/agent.php` — data-lake write-through on the telemetry path (guarded;
+  no-op unless `SEARCH_DRIVER=opensearch`).
+
+#### Compatibility
+- No DB migration; extended telemetry fields ride in `events.raw` (already
+  Sigma-matchable). No API/route removed. ETW real-time consumers and eBPF
+  require host-level facilities (Sysmon/auditd are the supported channels).
+
 ### 2026-06-11 — Task 5 (OpenSearch Security Data Lake) — Requires VPS/Container Infrastructure
 
 #### Added

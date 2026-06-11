@@ -40,6 +40,14 @@ except ImportError:
     print("Missing deps. Run: pip install psutil requests", file=sys.stderr)
     sys.exit(1)
 
+# Agent 2.0 advanced collectors (Sysmon/ETW/auditd/eBPF/WMI/registry/driver).
+# Optional: the agent still runs its base collectors if this module is absent.
+try:
+    import collectors_v2  # type: ignore
+    _HAS_V2 = True
+except Exception:
+    _HAS_V2 = False
+
 
 SOC_URL = os.environ.get("SPECTRA_SOC_URL", "").rstrip("/")
 API_KEY = os.environ.get("SPECTRA_API_KEY", "")
@@ -113,7 +121,7 @@ def register() -> None:
         "os_name": platform.system(),
         "os_version": platform.release(),
         "asset_type": "endpoint",
-        "agent_version": "2.0.0",
+        "agent_version": "2.1.0",
     }
     if STATE.asset_id:
         sysinfo["asset_id"] = STATE.asset_id
@@ -325,8 +333,14 @@ def _unisolate_host() -> dict:
 
 
 # ---------------- Main loop ----------------
+V2_STATE: dict[str, Any] = {}
+
+
 def main() -> None:
     register()
+    if _HAS_V2:
+        caps = ",".join(k for k, v in collectors_v2.capabilities().items() if v) or "none"
+        print(f"[spectranox] advanced collectors enabled: {caps}", file=sys.stderr)
     persistence_every = 12  # every 12*INTERVAL seconds = ~3 min
     tick = 0
     while True:
@@ -334,8 +348,15 @@ def main() -> None:
             events = collect_processes() + collect_connections()
             if tick % persistence_every == 0:
                 events += collect_persistence()
-            if events:
-                post("/api/v1/agent/telemetry", {"asset_id": STATE.asset_id, "events": events})
+            # Agent 2.0 advanced telemetry (Sysmon/ETW/auditd/eBPF/WMI/driver).
+            if _HAS_V2:
+                try:
+                    events += collectors_v2.collect_all(V2_STATE, tick)
+                except Exception as e:
+                    print(f"[spectranox] v2 collect error: {e}", file=sys.stderr)
+            # Batch to stay within the server's 1000-event-per-request cap.
+            for i in range(0, len(events), 500):
+                post("/api/v1/agent/telemetry", {"asset_id": STATE.asset_id, "events": events[i:i + 500]})
             # heartbeat + command pull
             register()
         except Exception as e:

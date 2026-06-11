@@ -1,0 +1,36 @@
+<Sysmon schemaversion="4.90">
+  <!--
+    Minimal Spectranox Sysmon baseline. Enables the event IDs the agent's
+    collectors_v2.windows_sysmon() consumes. Tune/extend for your environment
+    (consider SwiftOnSecurity / Olaf Hartong modular configs for production).
+    Install:  sysmon64 -accepteula -i sysmon-config.xml
+    Update:   sysmon64 -c sysmon-config.xml
+  -->
+  <HashAlgorithms>SHA256</HashAlgorithms>
+  <EventFiltering>
+    <!-- 1: Process creation -->
+    <ProcessCreate onmatch="exclude" />
+    <!-- 3: Network connection -->
+    <NetworkConnect onmatch="exclude" />
+    <!-- 6: Driver loaded (BYOVD / rootkit visibility) -->
+    <DriverLoad onmatch="exclude" />
+    <!-- 7: Image/DLL loaded — scope to unsigned to limit volume -->
+    <ImageLoad onmatch="include">
+      <Signed condition="is">false</Signed>
+    </ImageLoad>
+    <!-- 11: File create — scope to startup/temp dirs -->
+    <FileCreate onmatch="include">
+      <TargetFilename condition="contains">\Start Menu\Programs\Startup</TargetFilename>
+      <TargetFilename condition="contains">\Temp\</TargetFilename>
+    </FileCreate>
+    <!-- 12/13: Registry (Run keys, services) -->
+    <RegistryEvent onmatch="include">
+      <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+      <TargetObject condition="contains">\Services\</TargetObject>
+    </RegistryEvent>
+    <!-- 19/20/21: WMI permanent event subscription persistence -->
+    <WmiEvent onmatch="exclude" />
+    <!-- 22: DNS query -->
+    <DnsQuery onmatch="exclude" />
+  </EventFiltering>
+</Sysmon>

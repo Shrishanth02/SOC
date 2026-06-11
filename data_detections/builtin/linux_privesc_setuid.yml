@@ -1,0 +1,18 @@
+title: Linux Privilege Escalation Indicator
+id: b1c2d3e4-4444-4aaa-9bbb-aa0011223344
+status: stable
+description: A recently-modified setuid binary or suspicious sudo usage was observed (auditd / find). Possible privilege-escalation staging (GTFOBins).
+author: Spectranox
+tags:
+  - attack.privilege_escalation
+  - attack.t1548.001
+  - attack.t1548.003
+logsource:
+  product: linux
+detection:
+  setuid:
+    action: setuid_binary_recent
+  sudo:
+    action: privilege_escalation_sudo
+  condition: setuid or sudo
+level: high
