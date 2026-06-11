@@ -108,71 +108,20 @@ ob_start();
 <script>
 function compliance() {
   return {
-    selected: 'SOC2',
-   frameworks: [
-  { code: 'SOC2',     name: 'SOC 2 Type II',  score: 0, passed: 0, total: 91,  last: 'never' },
-  { code: 'ISO27001', name: 'ISO 27001',      score: 0, passed: 0, total: 114, last: 'never' },
-  { code: 'GDPR',     name: 'GDPR',           score: 0, passed: 0, total: 27,  last: 'never' },
-  { code: 'HIPAA',    name: 'HIPAA',          score: 0, passed: 0, total: 45,  last: 'never' },
-  { code: 'PCI',      name: 'PCI-DSS v4.0',   score: 0, passed: 0, total: 312, last: 'never' },
-],
-    controls: {
-      SOC2: [
-        { ref: 'CC6.1',  title: 'Logical access controls — least privilege enforced',      owner: 'Security', status: 'pass', last: '2h ago' },
-        { ref: 'CC6.6',  title: 'Encryption in transit (TLS 1.2+) for all external traffic', owner: 'Platform', status: 'pass', last: '1h ago' },
-        { ref: 'CC6.7',  title: 'Encryption at rest for sensitive data',                   owner: 'Platform', status: 'pass', last: '3h ago' },
-        { ref: 'CC7.1',  title: 'Security event monitoring & alert response',              owner: 'SOC',      status: 'pass', last: 'live' },
-        { ref: 'CC7.2',  title: 'Anomaly detection on user behavior',                      owner: 'SOC',      status: 'pass', last: 'live' },
-        { ref: 'CC7.3',  title: 'Incident response procedures documented & tested',        owner: 'SOC',      status: 'drift', last: '21d ago' },
-        { ref: 'CC8.1',  title: 'Change management — code review & approval',              owner: 'Eng',      status: 'pass', last: '4h ago' },
-        { ref: 'CC9.1',  title: 'Vendor risk assessment performed annually',               owner: 'Legal',    status: 'fail', last: '11mo ago' },
-      ],
-      ISO27001: [
-        { ref: 'A.5.1', title: 'Information security policies — defined & approved',      owner: 'Security', status: 'pass', last: '2mo ago' },
-        { ref: 'A.8.1', title: 'Inventory of assets — automatic discovery',                owner: 'Platform', status: 'pass', last: 'live' },
-        { ref: 'A.8.2', title: 'Classification of information',                            owner: 'Security', status: 'pass', last: '1mo ago' },
-        { ref: 'A.9.4', title: 'System & application access control',                      owner: 'Platform', status: 'pass', last: '2h ago' },
-        { ref: 'A.12.4',title: 'Logging & monitoring of events',                           owner: 'SOC',      status: 'pass', last: 'live' },
-        { ref: 'A.12.6',title: 'Technical vulnerability management — patching SLA',        owner: 'Platform', status: 'drift', last: '14d ago' },
-        { ref: 'A.16.1',title: 'Incident management responsibilities & procedures',        owner: 'SOC',      status: 'pass', last: '5d ago' },
-      ],
-      GDPR: [
-        { ref: 'Art.5',  title: 'Data minimization — collect only what is necessary',     owner: 'Legal',    status: 'pass', last: '1mo ago' },
-        { ref: 'Art.25', title: 'Privacy by design — defaults are restrictive',           owner: 'Eng',      status: 'pass', last: '3mo ago' },
-        { ref: 'Art.30', title: 'Records of processing activities maintained',            owner: 'Legal',    status: 'pass', last: '1mo ago' },
-        { ref: 'Art.32', title: 'Encryption + pseudonymization of PII',                   owner: 'Platform', status: 'pass', last: '3h ago' },
-        { ref: 'Art.33', title: 'Breach notification within 72h capability',              owner: 'SOC',      status: 'drift', last: '6mo ago' },
-        { ref: 'Art.35', title: 'DPIA performed for high-risk processing',                owner: 'Legal',    status: 'fail', last: 'never' },
-      ],
-      HIPAA: [
-        { ref: '164.308(a)(1)', title: 'Security management process — risk analysis', owner: 'Security', status: 'pass', last: '2mo ago' },
-        { ref: '164.308(a)(5)', title: 'Workforce security awareness & training',     owner: 'HR',       status: 'pass', last: '1mo ago' },
-        { ref: '164.312(a)(1)', title: 'Access control — unique user identification', owner: 'Platform', status: 'pass', last: '2h ago' },
-        { ref: '164.312(b)',    title: 'Audit controls — record activity in PHI systems',owner: 'SOC',    status: 'pass', last: 'live' },
-        { ref: '164.312(c)(1)', title: 'Integrity controls — protect PHI from alteration',owner: 'Platform',status: 'pass', last: '3h ago' },
-        { ref: '164.312(e)(1)', title: 'Transmission security — encrypt PHI in transit',owner: 'Platform', status: 'drift', last: '7d ago' },
-      ],
-      PCI: [
-        { ref: '1.2.1',  title: 'Restrict inbound/outbound to CDE — firewall rules',     owner: 'Platform', status: 'pass', last: '2h ago' },
-        { ref: '2.2.1',  title: 'One primary function per server',                       owner: 'Platform', status: 'pass', last: 'monthly' },
-        { ref: '3.4.1',  title: 'Strong cryptography for stored PAN',                    owner: 'Platform', status: 'pass', last: '3h ago' },
-        { ref: '6.4.1',  title: 'Separate dev/test from production',                     owner: 'Eng',      status: 'pass', last: '5d ago' },
-        { ref: '10.2.1', title: 'Log every individual user accessing CHD',               owner: 'SOC',      status: 'pass', last: 'live' },
-        { ref: '11.3.1', title: 'External penetration testing annually',                 owner: 'Security', status: 'drift', last: '13mo ago' },
-      ],
-    },
+    selected: 'ISO 27001',
+    frameworks: [],   // loaded live from the compliance reporting engine (Task 18)
+    controls: {},     // framework name -> control rows (loaded on demand)
 
     get overall() {
-      const total = this.frameworks.reduce((s,f) => s + f.total, 0);
-      const passed = this.frameworks.reduce((s,f) => s + f.passed, 0);
-      return Math.round((passed / total) * 100);
+      if (!this.frameworks.length) return 0;
+      return Math.round(this.frameworks.reduce((s,f)=>s+(f.score||0),0) / this.frameworks.length);
     },
     get passed()  { return this.allControls().filter(c => c.status === 'pass').length; },
     get warning() { return this.allControls().filter(c => c.status === 'drift').length; },
     get failed()  { return this.allControls().filter(c => c.status === 'fail').length; },
 
     allControls() { return Object.values(this.controls).flat(); },
-    selectedFramework() { return this.frameworks.find(f => f.code === this.selected) || this.frameworks[0]; },
+    selectedFramework() { return this.frameworks.find(f => f.code === this.selected) || this.frameworks[0] || {name:'',passed:0,total:0}; },
     controlsForSelected() { return this.controls[this.selected] || []; },
 
     statusClass(s) {
@@ -182,14 +131,26 @@ function compliance() {
         fail:  'bg-rose-500/20 text-rose-300 border border-rose-500/30',
       }[s] || 'bg-slate-700 text-slate-300';
     },
+    mapStatus(s) { return ({met:'pass', partial:'drift', gap:'fail'})[s] || 'fail'; },
 
     async load() {
-      // Static scorecards above; real evidence is pulled on export.
+      // Live coverage per framework from the reporting engine.
+      const r = await fetch('/api/v1/compliance/summary', {credentials:'same-origin'});
+      const sum = r.ok ? (await r.json()).data || [] : [];
+      this.frameworks = sum.map(f => ({ code:f.framework, name:f.framework, score:Math.round(f.coverage),
+                                        total:f.controls, passed:Math.round(f.controls*f.coverage/100), last:new Date().toISOString().substring(0,10) }));
+      if (this.frameworks.length && !this.frameworks.find(f=>f.code===this.selected)) this.selected = this.frameworks[0].code;
+      for (const f of this.frameworks) await this.loadControls(f.code);
+    },
+    async loadControls(fw) {
+      const r = await fetch('/api/v1/compliance/report?framework='+encodeURIComponent(fw), {credentials:'same-origin'});
+      if (!r.ok) return;
+      const rep = await r.json();
+      this.controls[fw] = (rep.controls||[]).map(c => ({ ref:c.id, title:c.name, owner:c.detail, status:this.mapStatus(c.status), last:'live' }));
     },
 
     exportFw(code, format) {
-      const fw = code === 'PCI' ? 'PCIDSS' : code;
-      window.open(`/api/v1/reports?action=compliance&framework=${encodeURIComponent(fw)}&format=${format || 'pdf'}&period=quarter`, '_blank');
+      window.open(`/api/v1/reports?action=compliance&framework=${encodeURIComponent(code)}&format=${format || 'pdf'}&period=quarter`, '_blank');
     },
   };
 }

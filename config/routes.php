@@ -207,6 +207,11 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     // Phase 3 — reports + compliance evidence
     $r->get('/reports',                'api/v1/reports.php');
 
+    // Compliance reporting engine (Task 18)
+    $r->get('/compliance/frameworks',  'api/v1/compliance.php?action=frameworks');
+    $r->get('/compliance/report',      'api/v1/compliance.php?action=report');
+    $r->get('/compliance/summary',     'api/v1/compliance.php?action=summary');
+
     $r->post('/ai/summarize',          'api/v1/ai.php?action=summarize');
     $r->post('/ai/hunt',               'api/v1/ai.php?action=nl_hunt');
     $r->post('/ai/explain',            'api/v1/ai.php?action=explain');

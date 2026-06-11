@@ -5,6 +5,25 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-11 — Task 18 (Compliance & Governance)
+
+#### Added
+- `Modules\Compliance\Frameworks` — control mappings for ISO 27001, SOC 2,
+  PCI DSS, HIPAA, NIST CSF (each control → satisfying signal).
+- `Modules\Compliance\ReportEngine` — auto-assesses control signals against live
+  state (MFA, audit-chain integrity, encryption, detection, retention, vuln
+  mgmt, IOC, incident mgmt) into met/partial/gap + coverage % (pure `weight`/
+  `coverage`).
+- `api/v1/compliance.php` + routes: frameworks, report, summary.
+- `tests/Task18ComplianceTest.php` (3), `docs/COMPLIANCE.md`.
+
+#### Changed
+- `views/compliance.php` — now driven by the live reporting engine (replaced the
+  previous static placeholder scorecards/controls).
+
+#### Compatibility
+- No DB migration; reuses existing audit/evidence/report infrastructure.
+
 ### 2026-06-11 — Task 17 (Performance & Scale) — Redis/Kafka Require VPS/Container Infrastructure
 
 #### Added

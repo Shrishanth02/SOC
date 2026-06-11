@@ -27,12 +27,12 @@ Last assessed: 2026-06-11
 | 15 | Enterprise Integrations | ✅ Complete | 100% |
 | 16 | Security Hardening | ✅ Complete | 100% |
 | 17 | Performance & Scale | ✅ App-side complete (infra) | 100%* |
-| 18 | Compliance & Governance | Partial | 30% |
+| 18 | Compliance & Governance | ✅ Complete | 100% |
 | 19 | Documentation & README Modernization | Partial | 40% |
 
 > Note: the roadmap skips Task 12 (no Task 12 defined in `tasks.txt`).
 
-**Overall project completion: ~90%** (weighted average of application-side scope).
+**Overall project completion: ~93%** (weighted average of application-side scope).
 `*` = application side complete; some runtime facilities **Require VPS/Container
 Infrastructure** or **host deployment** (ETW/eBPF).
 
@@ -222,10 +222,15 @@ env switches, and a 50M+/day scaling guide. Migration `0009`, tests
 Runtime Redis/Kafka brokers + multi-node clusters **Require VPS/Container
 Infrastructure**; the `db` driver runs anywhere.
 
-### Task 18 — Compliance & Governance — 30%
-Present: compliance view, report generator, signed audit chain.
-Remaining: ISO 27001 / SOC2 / PCI DSS / HIPAA / NIST CSF control mappings,
-compliance reporting engine.
+### Task 18 — Compliance & Governance — ✅ 100% Complete
+Baseline: compliance view, report generator, signed audit chain.
+Delivered: control mappings for ISO 27001 / SOC 2 / PCI DSS / HIPAA / NIST CSF
+(`Modules\Compliance\Frameworks`) and a reporting engine (`ReportEngine`) that
+auto-assesses each control's signal against live state (MFA, audit-chain
+integrity, encryption, detection, retention, vuln mgmt, …) into met/partial/gap
++ coverage %. `/api/v1/compliance/{frameworks,report,summary}`; the `/compliance`
+UI is now engine-driven. Tests `tests/Task18ComplianceTest.php` (3), docs
+`docs/COMPLIANCE.md`. No DB migration.
 
 ### Task 19 — Documentation & README Modernization — 40%
 Present: README with capability matrix, INSTALL/API/HOSTINGER/CLIENT docs.

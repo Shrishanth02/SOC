@@ -9,10 +9,15 @@ Last updated: 2026-06-11
 ---
 
 ## Current task
-**Task 18 — Compliance & Governance** (starting). Tasks 1–11, 13–17 complete
-(app-side). (Roadmap has no Task 12.) Task 19 (docs) is the final task.
+**Task 19 — Documentation & README Modernization** (final task). Tasks 1–11,
+13–18 complete (app-side). (Roadmap has no Task 12.)
 
 ## Completed tasks
+- **Task 18 — Compliance & Governance (100%).** Control mappings for ISO 27001/
+  SOC 2/PCI DSS/HIPAA/NIST CSF (`Modules\Compliance\Frameworks`) + a reporting
+  engine (`ReportEngine`) auto-assessing controls into met/partial/gap +
+  coverage %; `/api/v1/compliance/*`; engine-driven `/compliance` UI. Tests
+  `tests/Task18ComplianceTest.php` (3), docs `docs/COMPLIANCE.md`. No migration.
 - **Task 17 — Performance & Scale (app-side 100%; Redis/Kafka Require
   VPS/Container Infrastructure).** Driver-agnostic queue (`core/Queue.php`) with
   MySQL `job_queue` (atomic-claim worker cluster), Redis Streams + Kafka drivers
@@ -156,6 +161,12 @@ Modified:
   `detection_simulations`, `detection_tests`; additive `detections` columns
   (`depends_on`, `perf_score`, `avg_eval_us`, `eval_samples`, `last_tested_at`,
   `test_status`). All additive.
+
+## Task 18 files
+Added: `modules/Compliance/{Frameworks,ReportEngine}.php`,
+`api/v1/compliance.php`, `tests/Task18ComplianceTest.php`, `docs/COMPLIANCE.md`.
+Modified: `config/routes.php` (compliance endpoints), `views/compliance.php`
+(engine-driven; replaced static placeholder data). No DB migration.
 
 ## Task 17 files
 Added: `core/Queue.php`, `cli/queue_worker.php`,
@@ -312,8 +323,7 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-1. Task 18 (Compliance & Governance): ISO 27001 / SOC2 / PCI DSS / HIPAA / NIST
-   CSF control mappings + a compliance reporting engine on top of the existing
-   audit chain, evidence store, and report generator.
-2. Task 19 (Documentation & README Modernization): final pass — README sections
-   1–24, guides, and per-feature examples reflecting all delivered tasks.
+1. Task 19 (Documentation & README Modernization): final pass — modernize
+   README (overview, architecture, all feature areas, install/deploy/upgrade,
+   API examples), index the per-task docs, and a deployment/upgrade guide
+   reflecting all delivered tasks. This is the last roadmap task.
