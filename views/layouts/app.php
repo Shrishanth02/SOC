@@ -41,7 +41,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
         </div>
         <div>
           <div class="text-sm font-bold tracking-tight text-white" style="color: var(--brand)"><?= $brandName ?></div>
-          <div class="text-[10px] text-slate-500 uppercase tracking-widest">Unified SOC</div>
+          <div class="text-[10px] text-slate-500 uppercase tracking-widest">Security Operations</div>
         </div>
       </div>
     </div>

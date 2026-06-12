@@ -15,7 +15,7 @@
 
     <div>
       <div class="text-xl font-bold text-white tracking-tight">Spectranox</div>
-      <div class="text-[10px] text-slate-500 uppercase tracking-widest">Unified SOC Platform</div>
+      <div class="text-[10px] text-slate-500 uppercase tracking-widest">Security Operations</div>
     </div>
   </div>
   <?= $_content ?? '' ?>
