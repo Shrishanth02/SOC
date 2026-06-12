@@ -102,3 +102,29 @@ Within ~2 minutes you should see:
 - **Regression Risk:** none (read-only checks; temp diagnostic script removed).
 - **Migration Notes:** none.
 - **Rollback:** n/a.
+
+---
+
+## UPDATE — 2026-06-12 ~06:38 UTC: cron is now LIVE ✅
+After switching the hPanel cron commands to absolute paths (no `cd`/`&&`):
+```
+/opt/alt/php81/usr/bin/php /home/u209569084/domains/socastra.spectranox.com/public_html/cli/worker.php >> .../storage/logs/worker.log 2>&1
+/opt/alt/php81/usr/bin/php /home/u209569084/domains/socastra.spectranox.com/public_html/cli/queue_worker.php default 50 >> .../storage/logs/queue.log 2>&1
+```
+the scheduler began firing. Confirmed by **autonomous** `worker_cycle` entries in
+the app log at **06:33, 06:34, 06:36, 06:37, 06:38** (one per minute), and
+`queue.log` being created at 06:34.
+
+**PHP CLI path used:** `/opt/alt/php81/usr/bin/php` (PHP 8.1.34 — required version).
+
+### Note: worker registered twice
+`worker_cycle` timestamps appear in **pairs** (e.g. two at 06:37:03), indicating
+the worker cron is registered **twice** (likely the old `cd &&` entry plus the new
+absolute one). Harmless (worker is self-budgeted + idempotent) but wasteful —
+recommend keeping exactly **one** worker job and **one** queue job.
+
+### Analytics still 0 — expected (separate from cron)
+`attack_chains` / `ueba_entity_scores` / `job_queue` remain 0 because the freshest
+event is **2026-06-10** — there is nothing new in the analysis window. This is the
+**ingestion** side (web-sensor SFTP delivery has stalled), not a cron problem.
+Once fresh events resume, the now-running worker will populate them.

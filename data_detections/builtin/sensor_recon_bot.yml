@@ -1,0 +1,34 @@
+title: Web Reconnaissance / Suspicious Bot Activity
+id: 01HF000000SENSORRECONBOT01
+status: production
+description: Web-sensor reconnaissance / scanner traffic (suspicious user-agents, crawlers, recon tooling). Lower severity than exploitation; tracked as Active Scanning (T1595) rather than the exploitation catch-all (T1190).
+author: Spectranox
+date: 2026/06/12
+references:
+  - https://socastra.spectranox.com
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+    action|startswith:
+      - 'bot'
+      - 'recon'
+      - 'scan'
+  filter_benign:
+    action:
+      - 'web.heartbeat'
+      - 'manual.diag'
+      - 'debug.sample'
+  condition: selection and not filter_benign
+fields:
+  - src_ip
+  - http_url
+  - action
+falsepositives:
+  - Search engine crawlers
+  - Uptime / monitoring bots
+level: low
+tags:
+  - attack.t1595
+  - attack.reconnaissance

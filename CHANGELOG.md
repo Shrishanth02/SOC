@@ -6,6 +6,28 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 ## [Unreleased]
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
+- **Cron is LIVE:** after switching to absolute-path hPanel commands
+  (`/opt/alt/php81/usr/bin/php …/cli/worker.php`), the worker + queue now fire
+  every minute (verified via per-minute `worker_cycle` app-log entries +
+  `queue.log`). Noted a duplicate worker cron (runs 2×/min) to remove. →
+  `docs/CRON_VERIFICATION_REPORT.md`, `docs/OPERATIONAL_STATUS.md`.
+- **Alert/detection verification:** confirmed the 15 alerts / 343 events / 398
+  detections are **real** (genuine attacks on jobifypl.pl, not seeded) — kept per
+  owner. Fixed one misconfiguration: the "Uncategorized" catch-all mislabelled
+  `bot.suspicious_ua` recon as HIGH T1190 exploitation. Added a dedicated recon
+  rule (`sensor_recon_bot.yml`, T1595/LOW) and excluded `bot`/`recon`/`scan` from
+  the catch-all (live DB + built-in source; routing dry-run validated). →
+  `docs/ALERT_DETECTION_VERIFICATION.md`.
+- **Security test (defensive):** OWASP-class review of the live tool. Found +
+  fixed a **HIGH**: the `.git/` directory was reachable in the web root (not
+  blocked by `.htaccess`), and the old `.env` is still in git history — added
+  `RedirectMatch 404 ^/\.(git|svn|hg|bzr)` + a `.git` deny. Also confirmed
+  parameterized SQL (whitelisted identifiers), no view XSS + strict CSP, Argon2id
+  passwords, login rate-limit + lockout, hardened session cookies, full security
+  headers, sensitive-file denies, enforced CSRF (API-key/read-only endpoints
+  correctly exempt), tenant isolation; hardened one Low ACL nit (`correlation.php`
+  IN-query tenant scope). **Recommend rotating secrets / purging `.env` from
+  history before any remote push.** → `docs/SECURITY_TEST_REPORT.md`.
 - **Bug fix (Alert status truncation):** `alerts.status` writes via
   `AlertManager::update()` had no enum validation, so an out-of-enum value (e.g.
   the legacy `status='ack'`) hit MySQL error 1265 “Data truncated” and the update

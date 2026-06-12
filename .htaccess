@@ -13,6 +13,14 @@
 
 # Block access to internal directories
 RedirectMatch 404 ^/(core|config|modules|storage|cli|data_detections|data_playbooks|agents)(/|$)
+
+# Block version-control metadata (prevents source/history disclosure — incl. any
+# secrets committed before .env was untracked). 404 for /.git, /.svn, /.hg, /.bzr.
+RedirectMatch 404 ^/\.(git|svn|hg|bzr)(/|$)
+<FilesMatch "^\.git">
+    Require all denied
+</FilesMatch>
+
 # Force HTTPS (if ENFORCE_HTTPS=true)
 <IfModule mod_rewrite.c>
     RewriteEngine On

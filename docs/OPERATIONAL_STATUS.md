@@ -95,3 +95,13 @@ Re-checked all worker/queue/correlation/UEBA/analytics signals empirically:
 the worker cron and (2) fresh events resuming. See `docs/PLATFORM_HEALTH_REVIEW.md`
 for the per-finding classification. **Action required (owner-only):** add the
 hPanel cron lines documented above.
+
+---
+
+## Update — 2026-06-12 ~06:38 UTC: cron LIVE
+Both workers are now firing every minute (verified via per-minute `worker_cycle`
+app-log entries + `queue.log` creation), after switching the hPanel cron to
+absolute-path commands using `/opt/alt/php81/usr/bin/php`. See
+`docs/CRON_VERIFICATION_REPORT.md`. Remaining: (a) remove the duplicate worker
+cron entry (worker currently runs 2×/min); (b) resume web-sensor ingestion so
+Correlation/UEBA have fresh in-window events to process.

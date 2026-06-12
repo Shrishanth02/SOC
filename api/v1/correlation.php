@@ -35,7 +35,8 @@ switch ($action) {
         $alerts = [];
         if ($alertIds) {
             $in = implode(',', array_fill(0, count($alertIds), '?'));
-            $alerts = DB::all("SELECT id, title, severity, mitre_tactic, mitre_technique, last_seen FROM alerts WHERE id IN ($in)", $alertIds);
+            // Defence-in-depth: also tenant-scope (alert_ids come from a tenant-owned chain).
+            $alerts = DB::all("SELECT id, title, severity, mitre_tactic, mitre_technique, last_seen FROM alerts WHERE id IN ($in) AND tenant_id = ?", array_merge(array_values($alertIds), [$tid]));
         }
         $row['alerts'] = $alerts;
         echo json_encode($row);
