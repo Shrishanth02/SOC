@@ -115,6 +115,27 @@ final class Manager
         return $n > 0;
     }
 
+    /**
+     * Acknowledge an alert: stamp acknowledged_at/by and transition open→triaged
+     * (a valid status that the dashboard counts as "active"). Idempotent — only
+     * the first ack writes. Stops the SLA escalation clock.
+     */
+    public static function acknowledge(string $tenantId, string $id, ?string $userId): bool
+    {
+        $stmt = DB::run(
+            "UPDATE alerts
+                SET acknowledged_at = NOW(3),
+                    acknowledged_by = :u,
+                    status = IF(status = 'open', 'triaged', status),
+                    updated_at = NOW()
+              WHERE id = :i AND tenant_id = :t AND acknowledged_at IS NULL",
+            ['u' => $userId, 'i' => $id, 't' => $tenantId]
+        );
+        $n = $stmt->rowCount();
+        if ($n > 0) Audit::log('alert.acknowledged', 'alert', $id, 'success', ['by' => $userId]);
+        return $n > 0;
+    }
+
     public static function close(string $tenantId, string $id, string $reason, ?string $userId): bool
     {
         $n = DB::update('alerts', [

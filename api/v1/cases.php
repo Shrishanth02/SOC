@@ -6,7 +6,7 @@ if (!defined("BASE_PATH")) {
     require BASE_PATH . "/config/bootstrap.php";
 }
 
-use Spectranox\Core\{Auth, Tenant, Http\Request, Csrf};
+use Spectranox\Core\{Auth, Tenant, DB, Http\Request, Csrf};
 use Spectranox\Modules\Cases\Manager as CaseManager;
 
 /** @var Request $request */
@@ -42,6 +42,19 @@ switch ($action) {
         Auth::require('case.create');
         if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
         $d = $request->json();
+        // "Create case from alert" — the Alerts UI posts {from_alert: <id>}; derive
+        // the case title/severity from that alert and link it.
+        if (!empty($d['from_alert'])) {
+            $al = DB::first("SELECT id, title, severity FROM alerts WHERE id = :a AND tenant_id = :t", ['a' => $d['from_alert'], 't' => $tid]);
+            if ($al) {
+                $d['title']     = $d['title']     ?? ('Case: ' . $al['title']);
+                $d['severity']  = $d['severity']  ?? $al['severity'];
+                $d['alert_ids'] = $d['alert_ids'] ?? [$al['id']];
+            } else {
+                http_response_code(404); echo json_encode(['error' => 'alert_not_found']); return;
+            }
+        }
+        if (empty($d['title'])) { http_response_code(400); echo json_encode(['error' => 'title_required']); return; }
         $c = CaseManager::create($tid, $d);
         echo json_encode($c);
         return;

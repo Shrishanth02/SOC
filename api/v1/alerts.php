@@ -97,6 +97,14 @@ switch ($action) {
         echo json_encode(['ok' => $ok]);
         return;
 
+    case 'ack':
+        Auth::require('alert.update');
+        if (Auth::user() && !Csrf::check($request->header('x-csrf-token'))) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $owner = $isSuper ? (string)(DB::value("SELECT tenant_id FROM alerts WHERE id=:i", ['i' => (string)$id]) ?? $tid) : $tid;
+        $ok = AlertManager::acknowledge($owner, (string)$id, Auth::user()['id'] ?? null);
+        echo json_encode(['ok' => $ok]);
+        return;
+
     case 'close':
         Auth::require('alert.close');
         if (Auth::user() && !Csrf::check($request->header('x-csrf-token'))) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }

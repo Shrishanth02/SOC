@@ -129,7 +129,7 @@ function alertsIndex() {
     },
     toggleAll(e) { if (e.target.checked) this.items.forEach(a => this.selected.add(a.id)); else this.selected = new Set(); },
     toggleOne(id) { this.selected.has(id) ? this.selected.delete(id) : this.selected.add(id); this.selected = new Set(this.selected); },
-    async ack(id) { await fetch('/api/v1/alerts/'+id, { method:'PATCH', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body:JSON.stringify({status:'ack'}) }); this.reload(); },
+    async ack(id) { await fetch('/api/v1/alerts/'+id+'/ack', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin' }); this.reload(); },
     async bulkAck() { if (!confirm('Ack '+this.selected.size+'?')) return; for (const id of this.selected) await this.ack(id); this.selected = new Set(); },
     async blockIp(ip) { if (!ip || !confirm('Block '+ip+' globally?')) return; await fetch('/api/v1/iocs', {method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({kind:'ip',value:ip,action:'block'})}); alert('Blocked.'); },
     async openCase(alertId) { const r=await fetch('/api/v1/cases',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({from_alert:alertId})}); if(r.ok){const j=await r.json(); window.location='/cases/'+j.id;} },

@@ -86,6 +86,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->get('/alerts',                 'api/v1/alerts.php');
     $r->get('/alerts/{id}',            'api/v1/alerts.php?action=show');
     $r->patch('/alerts/{id}',          'api/v1/alerts.php?action=update');
+    $r->post('/alerts/{id}/ack',       'api/v1/alerts.php?action=ack');
     $r->post('/alerts/{id}/close',     'api/v1/alerts.php?action=close');
 
     $r->get('/cases',                  'api/v1/cases.php');
@@ -109,6 +110,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/detections',            'api/v1/detections.php?action=create');
     $r->get('/detections/{id}',        'api/v1/detections.php?action=show');
     $r->put('/detections/{id}',        'api/v1/detections.php?action=update');
+    $r->delete('/detections/{id}',     'api/v1/detections.php?action=delete');
     $r->post('/detections/{id}/test',  'api/v1/detections.php?action=test');
     $r->post('/detections/{id}/promote','api/v1/detections.php?action=promote');
     // Task 2 — versioning, simulation, testing framework, dependencies

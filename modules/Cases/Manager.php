@@ -22,7 +22,7 @@ final class Manager
             'id'             => $id,
             'tenant_id'      => $tenantId,
             'number'         => $num,
-            'title'          => substr($data['title'], 0, 255),
+            'title'          => substr((string)($data['title'] ?? 'Untitled case'), 0, 255),
             'description'    => $data['description'] ?? null,
             'severity'       => $sev,
             'status'         => 'new',

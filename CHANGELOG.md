@@ -17,6 +17,11 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 - **Documentation index:** catalogued all 38 `.md` files into Core/User/Admin/
   Technical/Audit/Temporary, flagged archive candidates (nothing deleted). →
   `docs/DOCUMENTATION_INDEX.md`.
+- **Alert Actions Audit (Task 4):** fixed the **Acknowledge** button (was a no-op
+  — PATCHed invalid `status='ack'`). Added `AlertManager::acknowledge()` +
+  `POST /api/v1/alerts/{id}/ack` (stamps acknowledged_at/by, open→triaged, audit,
+  idempotent; dashboard counters move). Block-IP (IOC) verified working; Case
+  button fix verified. → `docs/ALERT_ACTION_AUDIT.md`.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +
