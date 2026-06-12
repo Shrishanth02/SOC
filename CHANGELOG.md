@@ -14,6 +14,9 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   Fixes the Alerts "Create case" button which fataled on `substr(null)`.
 - **Cron status:** verified the worker/queue cron is **not scheduled** (no logs,
   analytics dormant). → `docs/OPERATIONAL_STATUS.md`.
+- **Documentation index:** catalogued all 38 `.md` files into Core/User/Admin/
+  Technical/Audit/Temporary, flagged archive candidates (nothing deleted). →
+  `docs/DOCUMENTATION_INDEX.md`.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +
