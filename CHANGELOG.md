@@ -51,6 +51,14 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   non-blocking recommendations. → `docs/FINAL_UX_AUDIT.md`.
 - **Documentation Consolidation (Task 1):** mapped canonical vs. archive-candidate
   docs; **deleted nothing**. → `docs/DOCUMENTATION_CONSOLIDATION.md`.
+- **Bug fix (Audit Log columns):** the audit table's Actor/Target/Outcome/IP/Detail
+  columns rendered blank — the template used field names (`actor`, `target_type`,
+  `target_id`, `ip`, `outcome`, `metadata`, `hmac`) that didn't match the API
+  columns. Aliased the `GET /api/v1/admin/audit` SELECT
+  (`actor_label AS actor/actor_email`, `resource_type AS target_type`,
+  `resource_id AS target_id`, `ip_address AS ip`, `result AS outcome`,
+  `meta AS metadata`, `signature AS hmac`) and decoded `meta` JSON so the detail
+  panel pretty-prints. Template untouched; verified against ~206 live rows.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +

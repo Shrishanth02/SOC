@@ -38,7 +38,29 @@ switch ($action) {
             $w .= ' AND occurred_at >= NOW() - INTERVAL :win HOUR';
             $p['win'] = $win;
         }
-        echo json_encode(['data' => DB::all("SELECT id, occurred_at, actor_type, actor_label, action, resource_type, resource_id, ip_address, result FROM audit_log WHERE $w ORDER BY id DESC LIMIT $lim", $p)]);
+        // Alias columns to the names the audit UI template expects (actor/target/
+        // outcome/ip/metadata/hmac) so every column renders. Decode meta → object
+        // so the detail panel pretty-prints instead of showing an escaped string.
+        $rows = DB::all(
+            "SELECT id, occurred_at, actor_type,
+                    actor_label AS actor, actor_label AS actor_email,
+                    action,
+                    resource_type AS target_type, resource_id AS target_id,
+                    ip_address AS ip,
+                    result AS outcome,
+                    meta AS metadata,
+                    signature AS hmac
+               FROM audit_log WHERE $w ORDER BY id DESC LIMIT $lim",
+            $p
+        );
+        foreach ($rows as &$row) {
+            if (isset($row['metadata']) && is_string($row['metadata']) && $row['metadata'] !== '') {
+                $decoded = json_decode($row['metadata'], true);
+                if (json_last_error() === JSON_ERROR_NONE) $row['metadata'] = $decoded;
+            }
+        }
+        unset($row);
+        echo json_encode(['data' => $rows]);
         return;
     }
 

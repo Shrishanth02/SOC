@@ -52,11 +52,11 @@ empty view to the one required action. (Deferred — copy-only, low priority.)
    action. _Low effort._
 2. **Loading skeletons** — several tables jump from empty→full without a spinner;
    add lightweight skeleton rows. _Cosmetic._
-3. **Audit page field mapping** — the template references some fields
-   (`actor_email`, `target_type`, `outcome`) that differ from the API columns
-   (`actor_label`, `resource_type`, `result`); time-range now works, but the
-   actor/target/outcome columns may render "—". _Out of scope for Task 3; flagged
-   for a focused follow-up._ 
+3. ~~**Audit page field mapping** — the template references fields
+   (`actor_email`, `target_type`, `outcome`, `ip`, `metadata`, `hmac`) that
+   differ from the API columns.~~ **✅ FIXED** — the audit SELECT now aliases
+   columns to the template names and decodes `meta` JSON; all columns render and
+   the detail panel pretty-prints. Verified against ~206 live rows.
 4. **Reports period picker** — uses a `prompt()`; could become the standard
    dropdown for consistency. _Minor._
 5. **Custom-Range upper bound in Hunt** — Hunt honors the lower bound (hours);
