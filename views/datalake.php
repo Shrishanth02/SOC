@@ -46,7 +46,16 @@ ob_start();
             <td class="text-[11px] text-slate-400 truncate max-w-md" x-text="h.message || h.http_url || h.command_line || ''"></td>
           </tr>
         </template>
-        <tr x-show="searched && (!result.hits || result.hits.length===0)"><td colspan="6" class="text-center py-12 text-slate-500">No matching events.</td></tr>
+        <tr x-show="!searched"><td colspan="6" class="text-center py-12 text-slate-500">
+          <svg viewBox="0 0 24 24" class="w-10 h-10 mx-auto mb-3 text-slate-600" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg>
+          <div class="text-sm">Search the security data lake</div>
+          <div class="text-[11px] mt-1">Enter free text or a <code class="text-slate-400">field:value</code> query (e.g. <code class="text-slate-400">action:sqli*</code>), pick a severity/category, then Search.</div>
+          <div class="text-[11px] mt-2 text-slate-600" x-show="status.driver && !status.opensearch">Backend: <b x-text="status.driver"></b> — on shared hosting the lake falls back to the MySQL <code>events</code> store. This is expected; OpenSearch is a VPS upgrade for faster full-text search at scale.</div>
+        </td></tr>
+        <tr x-show="searched && (!result.hits || result.hits.length===0)"><td colspan="6" class="text-center py-12 text-slate-500">
+          <div class="text-sm">No matching events.</div>
+          <div class="text-[11px] mt-1">Try broadening the time/severity filters or clearing the query. If the platform is freshly deployed, events appear here once the web sensor or EDR agent starts ingesting.</div>
+        </td></tr>
       </tbody>
     </table>
   </div>

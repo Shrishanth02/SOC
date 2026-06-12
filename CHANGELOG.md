@@ -30,6 +30,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   (from–to). Added server-side `window`/`from`/`to` filtering to the audit
   endpoint (its dropdown was previously a no-op) and `from`/`to` to the network
   graph; all tenant-scoped and bound-parameterized. → `docs/TIME_RANGE_STANDARDIZATION.md`.
+- **Endpoint / Data Lake / ASM reviews (Tasks 7/8/9):** documented each module's
+  purpose, processing flow, empty/healthy states, shared-hosting limits and VPS
+  upgrades. Confirmed Endpoint + ASM already ship strong empty states; added a
+  pre-search guidance state + MySQL-fallback explainer to the Data Lake. Classified
+  the live findings (stale agents = onboarding state; Data-Lake MySQL fallback =
+  expected infra limitation, not a defect). →
+  `docs/ENDPOINT_REVIEW.md`, `docs/DATALAKE_REVIEW.md`, `docs/ATTACK_SURFACE_GUIDE.md`.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +
