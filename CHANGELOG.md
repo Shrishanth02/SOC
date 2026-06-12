@@ -6,6 +6,17 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 ## [Unreleased]
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
+- **Bug fix (Back button):** the header back arrow called `history.back()` (and
+  `spxBack()` was referenced but **undefined**), so "Back" jumped to unrelated
+  sections and restored arbitrary scroll positions (top/bottom). Defined
+  `spxBack()` in `views/layouts/app.php` to navigate to the **logical parent**
+  (`/alerts/{id}`→`/alerts`, `/admin/users`→`/admin`, top-level→`/dashboard`) via
+  `location.assign`, which always loads fresh at the top. JS-only change.
+- **Cron re-verification:** confirmed the worker/queue cron is **still not
+  scheduled** — no `worker.log`/`queue.log`, a single manual `worker_cycle` at
+  04:59:53 and none in the ~52 minutes since, `job_queue`/`attack_chains`/
+  `ueba_entity_scores` all 0. Worker code is healthy (clean manual run). →
+  `docs/CRON_VERIFICATION_REPORT.md`.
 - **Git security:** added `.gitignore` (`.env`, `*.bak`, logs, cache, vendor, …)
   and `git rm --cached .env` (untracked secrets; file untouched on disk). No
   secret rotation. → `docs/GIT_SECURITY_REVIEW.md`.

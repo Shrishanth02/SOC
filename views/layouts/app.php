@@ -130,7 +130,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
   <main class="flex-1 flex flex-col min-w-0 h-screen">
     <header class="h-14 shrink-0 border-b border-slate-800 bg-slate-900/40 px-6 flex items-center justify-between">
       <div class="flex items-center gap-2">
-        <button onclick="if(history.length>1){history.back();}else{location.href='/';}" title="Back" class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800">
+        <button onclick="spxBack()" title="Back" class="text-slate-400 hover:text-white p-1 rounded hover:bg-slate-800">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <h1 class="text-sm text-slate-300 font-semibold"><?= htmlspecialchars($pageTitle) ?></h1>
@@ -180,6 +180,15 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
 <script>
   window.CSRF = document.querySelector('meta[name="csrf-token"]').content;
   document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); document.getElementById('globalSearch')?.focus(); }});
+  // Deterministic "Back": go to the logical parent section, never the browser's
+  // arbitrary previous entry (which jumped to unrelated sections / random scroll).
+  function spxBack(){
+    var parts = location.pathname.replace(/\/+$/,'').split('/').filter(Boolean);
+    if (parts.length >= 2) { location.assign('/' + parts.slice(0, -1).join('/')); return; } // /alerts/{id} -> /alerts
+    if (parts.length === 1 && parts[0] !== 'dashboard') { location.assign('/dashboard'); return; }
+    location.assign('/');
+  }
+  window.spxBack = spxBack;
 </script>
 <script src="/public/assets/js/app.js"></script>
 </body>
