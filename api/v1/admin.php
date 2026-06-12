@@ -22,10 +22,25 @@ $csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
 
 switch ($action) {
 
-    case 'audit':
+    case 'audit': {
         Auth::require('admin.audit.read');
-        echo json_encode(['data' => DB::all("SELECT id, occurred_at, actor_type, actor_label, action, resource_type, resource_id, ip_address, result FROM audit_log WHERE tenant_id=:t OR tenant_id IS NULL ORDER BY id DESC LIMIT 500", ['t' => $tid])]);
+        // Task 3 — time-range support: window=hours (0/empty = all), or explicit from/to.
+        $win  = (int)($_GET['window'] ?? 0);
+        $from = trim((string)($_GET['from'] ?? ''));
+        $to   = trim((string)($_GET['to'] ?? ''));
+        $lim  = max(1, min(2000, (int)($_GET['limit'] ?? 500)));
+        $w = '(tenant_id = :t OR tenant_id IS NULL)';
+        $p = ['t' => $tid];
+        if ($from !== '' && $to !== '') {
+            $w .= ' AND occurred_at BETWEEN :from AND :to';
+            $p['from'] = $from; $p['to'] = $to;
+        } elseif ($win > 0) {
+            $w .= ' AND occurred_at >= NOW() - INTERVAL :win HOUR';
+            $p['win'] = $win;
+        }
+        echo json_encode(['data' => DB::all("SELECT id, occurred_at, actor_type, actor_label, action, resource_type, resource_id, ip_address, result FROM audit_log WHERE $w ORDER BY id DESC LIMIT $lim", $p)]);
         return;
+    }
 
     case 'login_history':
         // Security event auditing UI (Task 1): authentication outcomes + risk.

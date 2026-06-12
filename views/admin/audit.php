@@ -12,9 +12,16 @@ ob_start();
     <select x-model="filterOutcome" @change="load()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs">
       <option value="">All outcomes</option><option>success</option><option>failure</option><option>denied</option>
     </select>
-    <select x-model="filterWindow" @change="load()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs">
-      <option value="1">Last 1h</option><option value="24" selected>Last 24h</option><option value="168">Last 7d</option><option value="720">Last 30d</option><option value="0">All</option>
+    <select x-model="filterWindow" @change="filterWindow!=='custom' && load()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs">
+      <option value="1">Last 1h</option><option value="6">Last 6h</option><option value="12">Last 12h</option><option value="24" selected>Last 24h</option><option value="168">Last 7d</option><option value="720">Last 30d</option><option value="1440">Last 60d</option><option value="2160">Last 90d</option><option value="4320">Last 180d</option><option value="0">All</option><option value="custom">Custom Range…</option>
     </select>
+    <template x-if="filterWindow==='custom'">
+      <div class="flex items-center gap-1">
+        <input type="datetime-local" x-model="customFrom" @change="load()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs text-slate-300">
+        <span class="text-slate-500 text-xs">→</span>
+        <input type="datetime-local" x-model="customTo" @change="load()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs text-slate-300">
+      </div>
+    </template>
     <div class="flex-1"></div>
     <div class="text-[10px] text-slate-500" x-text="items.length + ' entries · HMAC chain ' + (verified ? '✓ verified' : '✗ check failed')"></div>
     <button @click="verifyChain()" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded">Verify chain</button>
@@ -51,13 +58,26 @@ ob_start();
 <script>
 function auditLog() {
   return {
-    items: [], q: '', filterOutcome: '', filterWindow: '24', verified: true, show: null,
+    items: [], q: '', filterOutcome: '', filterWindow: '24', customFrom: '', customTo: '', verified: true, show: null,
     async load() {
-      try { const p = new URLSearchParams({ q:this.q, outcome:this.filterOutcome, window:this.filterWindow, limit:300 });
+      try { const params = { q:this.q, outcome:this.filterOutcome, limit:300 };
+            if (this.filterWindow === 'custom') {
+              if (!this.customFrom) return;                                  // wait for a start date
+              params.from = this.customFrom.replace('T',' ') + ':00';
+              params.to   = (this.customTo || new Date().toISOString().slice(0,16)).replace('T',' ') + ':00';
+            } else { params.window = this.filterWindow; }
+            const p = new URLSearchParams(params);
             const r=await fetch('/api/v1/admin/audit?'+p,{credentials:'same-origin'}); const j=r.ok?await r.json():{data:[]}; this.items = j.data||j; } catch {}
     },
     async verifyChain() { const r=await fetch('/api/v1/admin/audit?verify=1',{credentials:'same-origin'}); if(r.ok){const j=await r.json(); this.verified = j.ok ?? true; alert(this.verified ? '✓ Chain integrity verified' : '✗ Tampering detected at row ' + j.broken_at); } },
-    exportLog() { window.open('/api/v1/admin/audit?export=csv&window='+this.filterWindow, '_blank'); },
+    exportLog() {
+      let qs = 'export=csv';
+      if (this.filterWindow === 'custom' && this.customFrom) {
+        qs += '&from=' + encodeURIComponent(this.customFrom.replace('T',' ')+':00') +
+              '&to='   + encodeURIComponent((this.customTo || new Date().toISOString().slice(0,16)).replace('T',' ')+':00');
+      } else { qs += '&window=' + this.filterWindow; }
+      window.open('/api/v1/admin/audit?'+qs, '_blank');
+    },
     outcomeClass(o) { return {success:'bg-emerald-500/20 text-emerald-300',failure:'bg-rose-500/20 text-rose-300',denied:'bg-amber-500/20 text-amber-300'}[o]||'bg-slate-700 text-slate-300'; },
   };
 }

@@ -26,7 +26,18 @@ $csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
 if (isset($_GET['graph'])) {
     $win     = max(1, (int)($_GET['window'] ?? 24));
     $minConn = max(1, (int)($_GET['min_conn'] ?? 1));
+    // Task 3 — Custom Range: explicit from/to overrides the rolling hour window.
+    $from = trim((string)($_GET['from'] ?? ''));
+    $to   = trim((string)($_GET['to'] ?? ''));
     $tenantName = (string)(DB::value("SELECT name FROM tenants WHERE id = :t", ['t' => $tid]) ?? 'Your Site');
+
+    if ($from !== '' && $to !== '') {
+        $timeClause = 'AND occurred_at BETWEEN :from AND :to';
+        $timeParams = ['from' => $from, 'to' => $to];
+    } else {
+        $timeClause = "AND occurred_at >= NOW() - INTERVAL $win HOUR";
+        $timeParams = [];
+    }
 
     // NOTE: severity is a string, so MAX(severity) sorts ALPHABETICALLY
     // (MEDIUM > LOW > HIGH > CRITICAL) — wrong for "is this malicious?".
@@ -38,10 +49,10 @@ if (isset($_GET['graph'])) {
                 MAX(occurred_at) AS last
            FROM events
           WHERE tenant_id = :t AND src_ip IS NOT NULL
-            AND occurred_at >= NOW() - INTERVAL $win HOUR
+            $timeClause
           GROUP BY src_ip HAVING c >= $minConn
           ORDER BY c DESC LIMIT 80",
-        ['t' => $tid]
+        ['t' => $tid] + $timeParams
     );
 
     $nodes = [['id' => 'self', 'label' => $tenantName, 'kind' => 'self', 'conn' => 0, 'bytes' => 0]];

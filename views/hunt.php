@@ -33,9 +33,16 @@ ob_start();
                :placeholder="placeholder()"
                class="w-full h-11 bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
       </div>
-      <select x-model="timeRange" @change="search()" class="h-11 bg-slate-800 border border-slate-700 rounded-lg px-3 text-xs text-slate-300 shrink-0">
-        <option value="1">Last 1h</option><option value="24">Last 24h</option><option value="168">Last 7d</option><option value="720">Last 30d</option>
+      <select x-model="timeRange" @change="timeRange!=='custom' && search()" class="h-11 bg-slate-800 border border-slate-700 rounded-lg px-3 text-xs text-slate-300 shrink-0">
+        <option value="1">Last 1h</option><option value="6">Last 6h</option><option value="12">Last 12h</option><option value="24">Last 24h</option><option value="168">Last 7d</option><option value="720">Last 30d</option><option value="1440">Last 60d</option><option value="2160">Last 90d</option><option value="4320">Last 180d</option><option value="custom">Custom Range…</option>
       </select>
+      <template x-if="timeRange==='custom'">
+        <div class="flex items-center gap-1 shrink-0">
+          <input type="datetime-local" x-model="customFrom" @change="search()" class="h-11 bg-slate-800 border border-slate-700 rounded-lg px-2 text-xs text-slate-300">
+          <span class="text-slate-500 text-xs">→</span>
+          <input type="datetime-local" x-model="customTo" @change="search()" class="h-11 bg-slate-800 border border-slate-700 rounded-lg px-2 text-xs text-slate-300">
+        </div>
+      </template>
       <button @click="search()" :disabled="running" class="h-11 px-5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 text-sm font-bold rounded-lg inline-flex items-center gap-2 shrink-0">
         <svg x-show="!running" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
         <svg x-show="running" class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18" opacity=".3"/><path d="M12 3a9 9 0 019 9"/></svg>
@@ -113,7 +120,7 @@ ob_start();
 <script>
 function hunt() {
   return {
-    query: '', timeRange: '720', results: [], running: false, searched: false, selected: null,
+    query: '', timeRange: '720', customFrom: '', customTo: '', results: [], running: false, searched: false, selected: null,
     mode: 'kql', sigmaRule: '', entityType: 'ip', entitySummary: null,
     modes: [
       { id:'kql', label:'KQL' }, { id:'sigma', label:'Sigma' }, { id:'ioc', label:'IOC' },
@@ -140,8 +147,16 @@ function hunt() {
     init() {},
     async search() {
       this.running = true; this.searched = true; this.entitySummary = null;
-      const hours = parseInt(this.timeRange);
+      let hours, customFrom = null, customTo = null;
+      if (this.timeRange === 'custom') {
+        if (!this.customFrom) { this.running = false; return; }   // wait for a start date
+        customFrom = this.customFrom; customTo = this.customTo || new Date().toISOString().slice(0,16);
+        hours = Math.max(1, Math.ceil((Date.now() - new Date(customFrom).getTime()) / 3600000));
+      } else {
+        hours = parseInt(this.timeRange);
+      }
       let payload = { mode:this.mode, hours, window:hours, limit:500 };
+      if (customFrom) { payload.from = customFrom.replace('T',' ') + ':00'; payload.to = customTo.replace('T',' ') + ':00'; }
       if (this.mode === 'kql')         payload.q = this.query;
       else if (this.mode === 'sigma')  payload.rule = this.sigmaRule;
       else if (this.mode === 'ioc')    payload.values = this.query ? this.query.split(/[\s,]+/).filter(Boolean) : [];

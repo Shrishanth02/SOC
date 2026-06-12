@@ -22,6 +22,14 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   `POST /api/v1/alerts/{id}/ack` (stamps acknowledged_at/by, open→triaged, audit,
   idempotent; dashboard counters move). Block-IP (IOC) verified working; Case
   button fix verified. → `docs/ALERT_ACTION_AUDIT.md`.
+- **Branding (Task 2):** tagline "Unified SOC" → "Security Operations" (sidebar +
+  login). Product name "Spectranox" + per-tenant MSSP branding unchanged. →
+  `docs/BRANDING_UPDATE.md`.
+- **Time Range Standardization (Task 3):** unified the interactive selectors on
+  Hunt / Audit / Network to 1h·6h·12h·24h·7d·30d·60d·90d·180d + **Custom Range**
+  (from–to). Added server-side `window`/`from`/`to` filtering to the audit
+  endpoint (its dropdown was previously a no-op) and `from`/`to` to the network
+  graph; all tenant-scoped and bound-parameterized. → `docs/TIME_RANGE_STANDARDIZATION.md`.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +

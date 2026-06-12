@@ -19,10 +19,17 @@ ob_start();
     <div class="text-sm text-slate-300 font-semibold">Network graph</div>
 
     <label class="text-[10px] text-slate-500" style="display:inline-flex;align-items:center;gap:6px;">Last
-      <select x-model="window" @change="reload()" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
-        <option value="1">1h</option><option value="6">6h</option><option value="24" selected>24h</option><option value="168">7d</option>
+      <select x-model="window" @change="window!=='custom' && reload()" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
+        <option value="1">1h</option><option value="6">6h</option><option value="12">12h</option><option value="24" selected>24h</option><option value="168">7d</option><option value="720">30d</option><option value="1440">60d</option><option value="2160">90d</option><option value="4320">180d</option><option value="custom">Custom…</option>
       </select>
     </label>
+    <template x-if="window==='custom'">
+      <label class="text-[10px] text-slate-500" style="display:inline-flex;align-items:center;gap:4px;">
+        <input type="datetime-local" x-model="customFrom" @change="reload()" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
+        <span>→</span>
+        <input type="datetime-local" x-model="customTo" @change="reload()" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
+      </label>
+    </template>
 
     <label class="text-[10px] text-slate-500" style="display:inline-flex;align-items:center;gap:6px;">Min connections
       <input type="number" x-model.number="minConn" @change="reload()" min="1" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-[10px] text-slate-200" style="width:56px;">
@@ -198,7 +205,8 @@ ob_start();
 function netgraph() {
   return {
     view: 'graph',
-    window: 24,
+    window: '24',
+    customFrom: '', customTo: '',
     minConn: 1,
     loading: true,
     nodes: [],
@@ -240,11 +248,22 @@ function netgraph() {
     repointSelected() {
       if (this.selected) { const s = this.nodes.find(n => n.id === this.selected.id); this.selected = s || null; }
     },
+    // Task 3 — time-range query string: rolling hour window, or explicit custom from/to.
+    timeQS() {
+      if (this.window === 'custom') {
+        if (!this.customFrom) return 'window=24';
+        const to = this.customTo || new Date().toISOString().slice(0,16);
+        return 'from=' + encodeURIComponent(this.customFrom.replace('T',' ')+':00') +
+               '&to='  + encodeURIComponent(to.replace('T',' ')+':00');
+      }
+      return 'window=' + encodeURIComponent(this.window);
+    },
+
     // Refresh data WITHOUT touching loading overlays, map zoom, or selection.
     async silentReload() {
       try {
         const geoParam = this.view === 'map' ? '&geo=1' : '';
-        const url = `/api/v1/assets?graph=1${geoParam}&window=${this.window}&min_conn=${this.minConn}`;
+        const url = `/api/v1/assets?graph=1${geoParam}&${this.timeQS()}&min_conn=${this.minConn}`;
         const r = await fetch(url, { credentials: 'same-origin' });
         if (!r.ok) return;                       // keep last-good data on a transient error
         const data = await r.json();
@@ -261,7 +280,7 @@ function netgraph() {
       this.loading = true;
       this.geoLoaded = false;
       try {
-        const url = `/api/v1/assets?graph=1&window=${this.window}&min_conn=${this.minConn}`;
+        const url = `/api/v1/assets?graph=1&${this.timeQS()}&min_conn=${this.minConn}`;
         const r = await fetch(url, { credentials: 'same-origin' });
         const data = r.ok ? await r.json() : { nodes: [], edges: [] };
         this.nodes = data.nodes || [];
@@ -283,7 +302,7 @@ function netgraph() {
     async ensureGeo() {
       if (this.geoLoaded) return;
       try {
-        const url = `/api/v1/assets?graph=1&geo=1&window=${this.window}&min_conn=${this.minConn}`;
+        const url = `/api/v1/assets?graph=1&geo=1&${this.timeQS()}&min_conn=${this.minConn}`;
         const r = await fetch(url, { credentials: 'same-origin' });
         if (r.ok) {
           const d = await r.json();
