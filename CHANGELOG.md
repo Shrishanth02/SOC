@@ -5,6 +5,20 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
+- **Git security:** added `.gitignore` (`.env`, `*.bak`, logs, cache, vendor, …)
+  and `git rm --cached .env` (untracked secrets; file untouched on disk). No
+  secret rotation. → `docs/GIT_SECURITY_REVIEW.md`.
+- **Bug fix (Cases):** `Cases\Manager::create` null-safe title + `api/v1/cases.php`
+  now handles `{from_alert}` (derives title/severity, links alert, returns id).
+  Fixes the Alerts "Create case" button which fataled on `substr(null)`.
+- **Cron status:** verified the worker/queue cron is **not scheduled** (no logs,
+  analytics dormant). → `docs/OPERATIONAL_STATUS.md`.
+- _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
+  Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
+  (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +
+  detection rule delete, SOC quality review.
+
 ### 2026-06-11 — Task 19 (Documentation & README Modernization)
 
 #### Added / Changed

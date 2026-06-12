@@ -1,0 +1,25 @@
+# ── Secrets / environment (NEVER commit) ──
+.env
+.env.*
+*.env
+
+# ── Backups created during edits ──
+*.bak
+*.bak2
+*.bak.sec
+
+# ── Runtime / generated data ──
+storage/logs/
+storage/cache/
+storage/sessions/
+storage/exports/
+storage/evidence/
+*.log
+
+# ── Dependencies ──
+vendor/
+
+# ── OS / editor noise ──
+.DS_Store
+Thumbs.db
+*.swp
