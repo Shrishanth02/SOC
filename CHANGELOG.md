@@ -37,6 +37,20 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   the live findings (stale agents = onboarding state; Data-Lake MySQL fallback =
   expected infra limitation, not a defect). →
   `docs/ENDPOINT_REVIEW.md`, `docs/DATALAKE_REVIEW.md`, `docs/ATTACK_SURFACE_GUIDE.md`.
+- **Platform Health Review:** empirically validated every live finding (direct DB
+  counts + a clean `cli/worker.php` run). Correlation (`attack_chains`=0) and UEBA
+  (`ueba_entity_scores`=0) confirmed **BLOCKED by missing cron + stale ingestion**,
+  not code defects (worker ran clean, exit 0). No code defects found. →
+  `docs/PLATFORM_HEALTH_REVIEW.md`; cron re-verification appended to
+  `docs/OPERATIONAL_STATUS.md`.
+- **Product Walkthrough (Task 11):** all-module narrative guide (purpose, flow,
+  data sources, workflows, empty/healthy states, hosting limits, VPS path, example
+  investigations) for every surface. → `docs/PRODUCT_WALKTHROUGH.md`.
+- **Final UX Audit (Task 10):** consolidated UX review — fixed dead/broken controls
+  (ack, create-case, audit time filter, detection labels, threat map) and remaining
+  non-blocking recommendations. → `docs/FINAL_UX_AUDIT.md`.
+- **Documentation Consolidation (Task 1):** mapped canonical vs. archive-candidate
+  docs; **deleted nothing**. → `docs/DOCUMENTATION_CONSOLIDATION.md`.
 - _(earlier this session)_ P0 noise reduction (`docs/NOISE_REDUCTION_REPORT.md`),
   Threat Map fix (`docs/THREAT_MAP_AUDIT.md`), security audit
   (`docs/SECURITY_AUDIT_FINAL.md`, `APP_DEBUG=false`), web-sensor analysis +

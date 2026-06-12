@@ -74,3 +74,24 @@ posts `{from_alert: id}` with no title). **Fixed:**
   from the alert, links it, returns the case id (UI redirects to `/cases/{id}`).
 Verified end-to-end (case created + alert linked + cleaned up). _This is the
 "Case" button from the Alert-Actions task — now working._
+
+---
+
+## Re-verification — 2026-06-12 ~05:00 UTC
+Re-checked all worker/queue/correlation/UEBA/analytics signals empirically:
+
+| Signal | State | Verdict |
+|---|---|---|
+| `storage/logs/worker.log` / `queue.log` | absent | cron still **not scheduled** |
+| `job_queue` rows | **0** | worker/queue never ran |
+| `attack_chains` rows | **0** | Correlation dormant (blocked) |
+| `ueba_entity_scores` / `ueba_baselines` | **0 / 0** | UEBA dormant (blocked) |
+| `events` freshest | 2026-06-10 08:59 | ingestion **stalled** ~2 days |
+| `audit_log` freshest | 2026-06-12 04:36 | request/RBAC/audit **healthy** |
+| `cli/worker.php` manual run | `exit 0, corr=0 ueba=0 (13ms)` | **code healthy**, no in-window data |
+
+**Conclusion:** Both cron jobs remain **unscheduled**. The worker code is healthy
+(clean manual run). Correlation/UEBA validation is **BLOCKED** on (1) scheduling
+the worker cron and (2) fresh events resuming. See `docs/PLATFORM_HEALTH_REVIEW.md`
+for the per-finding classification. **Action required (owner-only):** add the
+hPanel cron lines documented above.

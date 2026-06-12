@@ -246,3 +246,21 @@ contributing, license, version, changelog), a per-area docs index, an upgrade
 guide (`docs/UPGRADING.md`), and 17 per-feature docs under `docs/` plus the
 verification docs (DATABASE_MIGRATION_SUMMARY, DEPLOYMENT_TEST_PLAN,
 VERIFICATION_CHECKLIST). Every completed task ships its own doc.
+
+---
+
+## Post-deployment operations roadmap (2026-06-12) — ✅ Complete
+A 10-task live-ops roadmap executed task-by-task on the deployed instance:
+- **Git security** — `.gitignore` + untrack `.env` (no rotation). `docs/GIT_SECURITY_REVIEW.md`
+- **Doc index / consolidation** — catalog + canonical-vs-archive map, **0 deletions**. `docs/DOCUMENTATION_INDEX.md`, `docs/DOCUMENTATION_CONSOLIDATION.md`
+- **Task 4 — Alert Actions** — fixed Acknowledge (no-op→working) + Create-case crash; Block-IP verified. `docs/ALERT_ACTION_AUDIT.md`
+- **Task 2 — Branding** — "Unified SOC" → "Security Operations" (product name + MSSP branding unchanged). `docs/BRANDING_UPDATE.md`
+- **Task 3 — Time Range** — unified Hunt/Audit/Network selectors (1h→180d + Custom Range) + backend window/from/to. `docs/TIME_RANGE_STANDARDIZATION.md`
+- **Tasks 7/8/9 — Endpoint/Data Lake/ASM reviews** — empty-state guidance + classification. Three review docs.
+- **Task 10 — UX Audit** — `docs/FINAL_UX_AUDIT.md`
+- **Task 11 — Product Walkthrough** — all-module guide. `docs/PRODUCT_WALKTHROUGH.md`
+- **Platform Health Review** — every live finding validated; no code defects. `docs/PLATFORM_HEALTH_REVIEW.md`
+- **Cron re-verification** — both cron jobs still **unscheduled** (owner-only hPanel action). `docs/OPERATIONAL_STATUS.md`
+
+**Outstanding owner action:** schedule the 1-minute worker cron in hPanel to
+unblock Correlation/UEBA/queue analytics (see PLATFORM_HEALTH_REVIEW.md).

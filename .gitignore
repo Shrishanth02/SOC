@@ -5,7 +5,8 @@
 
 # ── Backups created during edits ──
 *.bak
-*.bak2
+*.bak[0-9]
+*.bak.*
 *.bak.sec
 
 # ── Runtime / generated data ──

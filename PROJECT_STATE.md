@@ -328,8 +328,18 @@ which are pre-auth by design and rate-limited.
 - Task 6: ETW/eBPF collectors — host-level agent deployment.
 
 ## Next actions
-All roadmap tasks (1–11, 13–19) are application-side complete. Recommended
-follow-ups for a production go-live (not roadmap items): run the full
-[DEPLOYMENT_TEST_PLAN.md](DEPLOYMENT_TEST_PLAN.md) against a real MySQL stack
-(migrations + DB-backed integration paths), exercise WebAuthn in a browser, and,
-for scale targets, stand up OpenSearch + Redis/Kafka and the worker cluster.
+All roadmap tasks (1–11, 13–19) are application-side complete, and the
+2026-06-12 post-deployment live-ops roadmap is complete (see ROADMAP_STATUS.md /
+CHANGELOG.md). Recommended follow-ups for a production go-live (not roadmap
+items): run the full [DEPLOYMENT_TEST_PLAN.md](DEPLOYMENT_TEST_PLAN.md) against a
+real MySQL stack (migrations + DB-backed integration paths), exercise WebAuthn in
+a browser, and, for scale targets, stand up OpenSearch + Redis/Kafka and the
+worker cluster.
+
+### ⚠ Outstanding owner action (unblocks live analytics)
+The worker/queue **cron is not scheduled**, so Correlation (`attack_chains`),
+UEBA (`ueba_entity_scores`), and `job_queue` stay empty (validated 2026-06-12 —
+worker code runs clean, exit 0; the blocker is scheduling + stalled ingestion,
+not a code defect). Add in hPanel (every minute):
+`* * * * * cd <app> && /usr/bin/php cli/worker.php >> storage/logs/worker.log 2>&1`
+See `docs/PLATFORM_HEALTH_REVIEW.md` and `docs/OPERATIONAL_STATUS.md`.
