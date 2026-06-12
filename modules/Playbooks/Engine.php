@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Spectranox\Modules\Playbooks;
 
-use Spectranox\Core\{DB, Ulid, Logger, Audit, Sigma};
+use Spectranox\Core\{DB, Ulid, Logger, Audit, Sigma, Tenant};
 
 /**
  * Playbook engine.
@@ -33,13 +33,25 @@ final class Engine
         }
     }
 
-    public static function enqueueRun(array $playbook, array $context, string $triggeredBy = 'manual'): string
+    public static function enqueueRun(array $playbook, array $context, string $triggeredBy = 'manual', ?string $tenantId = null): string
     {
+        // Resolve the owning tenant. A GLOBAL/shared playbook (tenant_id IS NULL)
+        // run manually has no alert context, so fall back to the explicit
+        // $tenantId (request scope) and finally the ambient Tenant::current().
+        // playbook_runs.tenant_id is NOT NULL — never insert null.
+        $tenant = $playbook['tenant_id']
+            ?? ($context['alert']['tenant_id'] ?? null)
+            ?? $tenantId
+            ?? Tenant::current();
+        if ($tenant === null) {
+            throw new \RuntimeException('Cannot enqueue playbook run: no tenant context resolved.');
+        }
+
         $id = Ulid::generate();
         DB::insert('playbook_runs', [
             'id'           => $id,
             'playbook_id'  => $playbook['id'],
-            'tenant_id'    => $playbook['tenant_id'] ?? ($context['alert']['tenant_id'] ?? null),
+            'tenant_id'    => $tenant,
             'alert_id'     => $context['alert']['id'] ?? null,
             'case_id'      => $context['case']['id']  ?? null,
             'triggered_by' => $triggeredBy,

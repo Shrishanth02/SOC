@@ -109,6 +109,23 @@ final class Manager
     {
         $allowed = ['status', 'assignee_id', 'notes', 'severity', 'risk_score'];
         $clean = array_intersect_key($changes, array_flip($allowed));
+
+        // Guard the enum columns so an out-of-enum value can never silently
+        // truncate / abort the write (MySQL error 1265). Legacy clients that
+        // posted status='ack' are mapped to the equivalent 'triaged' state.
+        if (array_key_exists('status', $clean)) {
+            $valid   = ['open', 'triaged', 'in_progress', 'suppressed', 'closed', 'false_positive'];
+            $aliases = ['ack' => 'triaged', 'acknowledged' => 'triaged'];
+            $s = (string)$clean['status'];
+            $s = $aliases[$s] ?? $s;
+            if (in_array($s, $valid, true)) $clean['status'] = $s;
+            else unset($clean['status']);              // drop unknown rather than truncate
+        }
+        if (array_key_exists('severity', $clean)) {
+            $validSev = ['INFO', 'LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+            if (!in_array((string)$clean['severity'], $validSev, true)) unset($clean['severity']);
+        }
+
         if (!$clean) return false;
         $n = DB::update('alerts', $clean, ['id' => $id, 'tenant_id' => $tenantId]);
         if ($n) Audit::log('alert.updated', 'alert', $id, 'success', $clean);

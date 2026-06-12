@@ -6,6 +6,20 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 ## [Unreleased]
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
+- **Bug fix (Alert status truncation):** `alerts.status` writes via
+  `AlertManager::update()` had no enum validation, so an out-of-enum value (e.g.
+  the legacy `status='ack'`) hit MySQL error 1265 “Data truncated” and the update
+  silently failed. Added enum guards for `status`/`severity` (legacy `ack`→
+  `triaged` alias; unknown values dropped, never truncated) and corrected the
+  Alerts-list “Acknowledged” filter (`ack`→`triaged`). No data semantics changed;
+  validated + reverted on live data. → `docs/ALERT_STATUS_ERROR_REPORT.md`.
+- **Bug fix (Playbook run tenant):** running a GLOBAL playbook (`tenant_id IS
+  NULL`) manually inserted `playbook_runs.tenant_id = NULL` (NOT NULL → 500),
+  because the request tenant wasn't propagated to `Engine::enqueueRun()`. Added an
+  optional `$tenantId` param + ordered fallback (`playbook → alert ctx → request →
+  Tenant::current()`), passed `$tid` at the call site, and throw clearly if no
+  tenant resolves. Backward compatible (optional param); validated + reverted. →
+  `docs/PLAYBOOK_TENANT_ERROR_REPORT.md`.
 - **Bug fix (Back button):** the header back arrow called `history.back()` (and
   `spxBack()` was referenced but **undefined**), so "Back" jumped to unrelated
   sections and restored arbitrary scroll positions (top/bottom). Defined

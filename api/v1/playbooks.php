@@ -99,7 +99,7 @@ switch ($action) {
         $pb = DB::first("SELECT * FROM playbooks WHERE id=:i AND (tenant_id IS NULL OR tenant_id=:t)", ['i' => $id, 't' => $tid]);
         if (!$pb) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
         $ctx = $request->json();
-        $rid = Engine::enqueueRun($pb, $ctx ?: [], 'manual');
+        $rid = Engine::enqueueRun($pb, $ctx ?: [], 'manual', $tid);
         // Synchronously execute the queued run for instant UX
         Engine::runQueued(1);
         $run = DB::first("SELECT * FROM playbook_runs WHERE id=:i", ['i' => $rid]);

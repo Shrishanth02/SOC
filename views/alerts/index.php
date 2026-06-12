@@ -46,7 +46,9 @@ ob_start();
     <select x-model="filterStatus" @change="reload()" class="bg-slate-800 border border-slate-700 rounded px-2 py-1.5 text-xs">
       <option value="open">Open</option>
       <option value="">All states</option>
-      <option value="ack">Acknowledged</option>
+      <option value="triaged">Acknowledged</option>
+      <option value="in_progress">In progress</option>
+      <option value="suppressed">Suppressed</option>
       <option value="closed">Closed</option>
       <option value="false_positive">False positive</option>
     </select>
@@ -135,7 +137,7 @@ function alertsIndex() {
     async openCase(alertId) { const r=await fetch('/api/v1/cases',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({from_alert:alertId})}); if(r.ok){const j=await r.json(); window.location='/cases/'+j.id;} },
     exportCsv() { const cols=['id','client','severity','title','src_ip','mitre_technique','hit_count','risk_score','status','first_seen']; const csv=[cols.join(',')].concat(this.items.map(a=>cols.map(c=>JSON.stringify(a[c]??'')).join(','))).join('\n'); const b=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='alerts-'+Date.now()+'.csv'; a.click(); },
     sevClass(s) { return {CRITICAL:'bg-rose-500/20 text-rose-300 border border-rose-500/40',HIGH:'bg-amber-500/20 text-amber-300 border border-amber-500/40',MEDIUM:'bg-yellow-500/20 text-yellow-300 border border-yellow-500/40',LOW:'bg-sky-500/20 text-sky-300 border border-sky-500/40',INFO:'bg-slate-500/20 text-slate-300 border border-slate-500/40'}[s]||'bg-slate-500/20 text-slate-300'; },
-    statusClass(s) { return {open:'bg-rose-500/15 text-rose-300',ack:'bg-cyan-500/15 text-cyan-300',in_progress:'bg-amber-500/15 text-amber-300',closed:'bg-emerald-500/15 text-emerald-300',false_positive:'bg-slate-700 text-slate-400'}[s]||'bg-rose-500/15 text-rose-300'; },
+    statusClass(s) { return {open:'bg-rose-500/15 text-rose-300',triaged:'bg-cyan-500/15 text-cyan-300',in_progress:'bg-amber-500/15 text-amber-300',suppressed:'bg-slate-700 text-slate-400',closed:'bg-emerald-500/15 text-emerald-300',false_positive:'bg-slate-700 text-slate-400'}[s]||'bg-rose-500/15 text-rose-300'; },
     fmtTime(t) { if(!t)return'—'; const d=new Date(t.includes('T')?t:t.replace(' ','T')+'Z'); const s=Math.floor((Date.now()-d.getTime())/1000); if(s<60)return s+'s'; if(s<3600)return Math.floor(s/60)+'m'; if(s<86400)return Math.floor(s/3600)+'h'; return Math.floor(s/86400)+'d'; },
   };
 }
