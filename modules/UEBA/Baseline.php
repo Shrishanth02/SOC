@@ -4,14 +4,20 @@ declare(strict_types=1);
 namespace Spectranox\Modules\UEBA;
 
 use Spectranox\Core\{DB, Ulid};
+use Spectranox\Modules\UEBA\ML\TimeSeries;
 
 /**
  * Rolling rebuild of per-entity baselines.
  * For each (entity_type, entity_key, feature) computes mean + stddev
- * over the past 14 days of 5-minute buckets.
+ * over the past 14 days of 5-minute buckets, plus an adaptive EWMA
+ * mean/variance (recency-weighted) so the baseline tracks gradual drift
+ * while Anomaly scoring stays sensitive to sudden spikes.
  */
 final class Baseline
 {
+    /** EWMA smoothing factor for adaptive baselines. */
+    public const EWMA_ALPHA = 0.3;
+
     public const WINDOW_DAYS = 14;
 
     public const FEATURES = [
@@ -57,13 +63,20 @@ final class Baseline
                     GROUP BY `$groupBy`";
             $rows = DB::all($sql, ['t' => $tenantId, 'd' => self::WINDOW_DAYS]);
 
+            // Adaptive EWMA per entity over the ordered bucket series (same active
+            // buckets STDDEV_POP uses). Final mean/var feed the dormant ewma_* columns.
+            $ewma = self::ewmaByEntity($tenantId, $groupBy, $filter);
+
             foreach ($rows as $r) {
                 $std = (float)($r['std_v'] ?? 0);
                 if ($std < 0.5) $std = 0.5; // smoothing
+                $e = $ewma[(string)$r['k']] ?? null;
+                $ewmaMean = $e['mean'] ?? (float)$r['mean_v'];
+                $ewmaVar  = $e['var']  ?? ($std * $std);
                 DB::run(
-                    "INSERT INTO ueba_baselines (id, tenant_id, entity_type, entity_key, feature, mean_value, std_value, sample_size)
-                     VALUES (:id, :t, :et, :k, :f, :m1, :s1, :n1)
-                     ON DUPLICATE KEY UPDATE mean_value = :m2, std_value = :s2, sample_size = :n2",
+                    "INSERT INTO ueba_baselines (id, tenant_id, entity_type, entity_key, feature, mean_value, std_value, sample_size, ewma_value, ewma_var)
+                     VALUES (:id, :t, :et, :k, :f, :m1, :s1, :n1, :ev1, :evar1)
+                     ON DUPLICATE KEY UPDATE mean_value = :m2, std_value = :s2, sample_size = :n2, ewma_value = :ev2, ewma_var = :evar2",
                     [
                         'id' => Ulid::generate(),
                         't'  => $tenantId,
@@ -73,11 +86,42 @@ final class Baseline
                         'm1' => (float)$r['mean_v'], 'm2' => (float)$r['mean_v'],
                         's1' => $std,                's2' => $std,
                         'n1' => (int)$r['samples'],  'n2' => (int)$r['samples'],
+                        'ev1' => $ewmaMean,          'ev2' => $ewmaMean,
+                        'evar1' => $ewmaVar,         'evar2' => $ewmaVar,
                     ]
                 );
                 $count++;
             }
         }
         return $count;
+    }
+
+    /**
+     * Final EWMA mean/variance per entity over the chronologically-ordered
+     * active 5-minute bucket counts. Returns [entity_key => ['mean'=>..,'var'=>..]].
+     */
+    private static function ewmaByEntity(string $tenantId, string $groupBy, string $filter): array
+    {
+        $sql = "SELECT `$groupBy` AS k, COUNT(*) AS c
+                FROM events
+                WHERE tenant_id = :t
+                  AND occurred_at >= NOW() - INTERVAL :d DAY
+                  AND `$groupBy` IS NOT NULL
+                  AND $filter
+                GROUP BY `$groupBy`, FLOOR(UNIX_TIMESTAMP(occurred_at) / 300)
+                ORDER BY `$groupBy`, FLOOR(UNIX_TIMESTAMP(occurred_at) / 300)";
+        $rows = DB::all($sql, ['t' => $tenantId, 'd' => self::WINDOW_DAYS]);
+
+        $out = [];
+        $state = [];
+        $cur = null;
+        foreach ($rows as $r) {
+            $k = (string)$r['k'];
+            if ($k !== $cur) { $cur = $k; $state = []; }
+            $res = TimeSeries::update($state, (float)$r['c'], self::EWMA_ALPHA);
+            $state = $res['state'];
+            $out[$k] = ['mean' => $res['mean'], 'var' => $res['var']];
+        }
+        return $out;
     }
 }

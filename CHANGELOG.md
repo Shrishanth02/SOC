@@ -52,6 +52,15 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   correlation + `request.header_order`, and passes through JA3/JA4 TLS hashes when a fronting proxy injects
   them (true TLS JA3/JA4 = Requires fronting proxy). New fields ride into `events.raw` (no schema change).
   Validated via `php -l` + behavioral harness; SOC suite unaffected (91/0/407). Sensor → web/3.2.
+- **Task 5 (UEBA + AI/ML) — COMPLETE:** audit confirmed the ML stack already exists (Isolation Forest,
+  DBSCAN peer-outlier clustering, EWMA primitive, impossible-travel/new-country via RiskEngine+Geo →
+  login_history → AccountTakeover, all worker-scheduled off the hot path) — gap analysis corrected. The one
+  real gap closed this task: **adaptive EWMA baselines.** `Baseline::rebuild` folds each entity/feature's
+  ordered 5-min bucket series through `UEBA\ML\TimeSeries` and persists the recency-weighted mean/variance
+  into the previously-dormant `ueba_baselines.ewma_value`/`ewma_var` columns (no migration — columns existed
+  in 0004). `Anomaly::score` now prefers the drift-aware EWMA z over the static z, cutting false positives on
+  organic growth while still flagging spikes (both z values returned). 4 new unit tests (`Task5UebaEwmaTest`);
+  live rebuild verified populating EWMA columns; suite **95/0/411**. Off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

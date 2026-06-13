@@ -279,7 +279,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 2 | OWASP Top 10 coverage (tagging/dashboards) | ✅ COMPLETE |
 | 3 | OWASP API Top 10 | ✅ COMPLETE |
 | 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | ✅ COMPLETE (v3.2) |
-| 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | 🟡 exists |
+| 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | ✅ COMPLETE |
 | 6 | Correlation 3.0 (9-stage attack-stories) | 🟡 engine exists |
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | 🟡 providers exist |
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | 🟡 agent exists |
@@ -341,3 +341,15 @@ positives**. **Request fingerprinting:** `spectra_fingerprint()` ships a stable 
 TLS-hash pass-through when a fronting proxy injects them (true TLS JA3/JA4 = Requires fronting proxy). New
 fields ride into `events.raw` (no schema change). Validated via `php -l` + a behavioral harness; SOC suite
 unaffected (91/0/407). Sensor version → web/3.2.
+
+### ✅ Task 5 — UEBA + AI/ML — COMPLETE (2026-06-13)
+Audit-first finding: the ML stack was **already present** and the gap analysis was wrong — Isolation
+Forest (`BehaviorScorer`), DBSCAN peer-outlier clustering (`PeerGroup`), the EWMA primitive
+(`UEBA/ML/TimeSeries`), and impossible-travel/new-country/great-circle speed (`RiskEngine`+`Geo` →
+`login_history.risk_factors` → `AccountTakeover`) all exist and are worker-scheduled off the hot path,
+persisting to `ueba_entity_scores`/`ueba_peer_groups`. The one real gap — the EWMA class was standalone and
+the `ueba_baselines.ewma_value`/`ewma_var` columns were dormant — is now closed: `Baseline::rebuild` folds
+each entity/feature bucket series through `TimeSeries` and persists adaptive mean/variance (no migration;
+columns pre-existed in 0004), and `Anomaly::score` prefers the drift-aware EWMA z over the static z to cut
+false positives on organic growth while still flagging spikes. 4 new unit tests (`Task5UebaEwmaTest`); live
+rebuild verified populating EWMA columns. Suite 95/0/411. Backward-compatible, off the ingestion hot path.

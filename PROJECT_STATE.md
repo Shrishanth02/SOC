@@ -32,8 +32,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   normalized `decoded` haystack scanned by every rule, + request fingerprinting (`spectra_fingerprint`
   → `client_fp`, JA3/JA4 proxy pass-through). Fields ride into `events.raw` (no schema change).
   Validated via `php -l` + behavioral harness; suite 91/0/407.
-- ▶ **Next: Task 5 — UEBA + AI/ML** (IsolationForest/DBSCAN/EWMA, impossible travel,
-  trust scores).
+- ✅ **Task 5 — UEBA + AI/ML** — ML stack verified already present (Isolation Forest,
+  DBSCAN, EWMA primitive, impossible-travel via RiskEngine+Geo); real gap closed =
+  adaptive EWMA baselines (`Baseline::rebuild` populates dormant `ueba_baselines.ewma_*`
+  via `TimeSeries`; `Anomaly::score` prefers EWMA z to cut drift FPs). `Task5UebaEwmaTest` (4).
+  No migration. Suite 95/0/411.
+- ▶ **Next: Task 6 — Correlation Engine 3.0** (9-stage attack-story correlation).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
