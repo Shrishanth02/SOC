@@ -4,11 +4,27 @@ Living execution state for the roadmap in `tasks.txt`. Updated after every
 implementation phase. See `ROADMAP_STATUS.md` for per-task completion % and
 `CHANGELOG.md` for the chronological record.
 
-Last updated: 2026-06-11
+Last updated: 2026-06-13
 
 ---
 
-## Current task
+## Current task — Enterprise SOC/XDR Upgrade (19-task transformation)
+Building on the complete baseline below, executing a 19-task upgrade-in-place
+transformation toward a world-class enterprise SOC/XDR platform. Additive,
+backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
+(19-task plan + per-task completion) and `docs/GAP_ANALYSIS.md`.
+
+- ✅ **Task 1 — Detection Engine 3.0** — YARA-lite engine + 8 builtin rules
+  (`yara_rules`, mig 0011, wired into `processEvent`), detection-quality +
+  alert-fatigue + layer classification (`Detection/Quality`, mig 0010).
+- ✅ **Task 2 — OWASP Top 10 coverage** — `Detection/Owasp` classifier (action/
+  title/technique → A01–A10), `coverage($tenant)` report, `GET /api/v1/detections/owasp`,
+  `/owasp` dashboard + nav, `OwaspCoverageTest` (6). Suite 84/0/373. Live coverage
+  8/10 (A02/A04 real gaps).
+- ▶ **Next: Task 3 — OWASP API Top 10** (BOLA, function-level authz, mass assignment,
+  excessive data exposure, inventory).
+
+### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
 (roadmap has no Task 12). Infrastructure-dependent runtimes (OpenSearch, Redis/
 Kafka, ETW/eBPF) are built application-side and marked Requires VPS/Container

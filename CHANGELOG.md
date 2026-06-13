@@ -23,6 +23,16 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   engagement). Migration 0010 (additive nullable columns); worker recomputes hourly
   (minute 50, off hot path); Quality/Fatigue/layer surfaced in the Detections list. Scored
   all 399 rules (avg Q 62.6). Backward-compatible, reversible.
+- **Task 2 (OWASP Top 10 coverage) — COMPLETE:** A01–A10 coverage subsystem (not just tags).
+  New `Detection\Owasp` — `classify()` maps a detection/alert/event to an OWASP category via
+  priority-ordered sensor-action prefix (SSRF kept distinct from injection) → title-keyword
+  hints (SQLi/T1190 disambiguated to A03, not A01) → MITRE technique fallback; benign → null.
+  `coverage($tenantId)` counts production detections + 30d alerts/events per category and computes
+  `coverage_pct` + per-category status (gap/covered/active-threat). New API `GET /api/v1/detections/owasp`,
+  new `/owasp` dashboard (A01–A10 cards, gap warnings, ATT&CK chips, deep-links to Hunt/Detections/Alerts),
+  sidebar nav entry. 6 new unit tests (`OwaspCoverageTest`, 26 assertions); suite **84/0/373**. Live
+  coverage 8/10 — A02 (Crypto) & A04 (Insecure Design) flagged as real gaps. Database-free classifier,
+  off the ingestion hot path, backward-compatible.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

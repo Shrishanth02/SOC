@@ -21,8 +21,13 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **Detection-quality score + alert-fatigue + layer classification** — `Detection/Quality` (migration 0010), worker-recomputed, surfaced in the Detections list.
 - 🟡 **Predictive** layer — addressed at a basic level via UEBA risk trends; deepened in Task 5 (UEBA ML).
 
-### Task 2 — OWASP Top 10 (web) → 🟡 (rules exist, no explicit mapping/dashboard)
-- ✅ Injection/XSS/SSRF/path/auth detections in the sensor + Sigma. 🔴 Explicit A01–A10 **tagging, dashboard, coverage report, hunting packs**.
+### Task 2 — OWASP Top 10 (web) → ✅ COMPLETE (2026-06-13)
+- ✅ Injection/XSS/SSRF/path/auth detections in the sensor + Sigma (pre-existing).
+- ✅ **A01–A10 classifier** — `Detection/Owasp::classify()` maps a detection/alert/event to an OWASP category from (1) web-sensor action prefix (priority-ordered so `ssrf.*`→A10 is not swallowed by injection), (2) title keyword hints (disambiguates the broad T1190 technique, e.g. SQLi alert→A03 not A01), (3) MITRE technique exact/base fallback. Unknown/benign → `null` (no forced mapping).
+- ✅ **Coverage report** — `Owasp::coverage($tenantId)` counts production detections, 30-day alerts and events per category; computes `coverage_pct`, `covered/total`, and per-category `status` (gap / covered / active-threat). Exposed at `GET /api/v1/detections/owasp`.
+- ✅ **Dashboard** — `/owasp` (nav: OWASP Top 10) — A01–A10 cards with status, detection/alert/event counts, coverage-gap warnings, ATT&CK technique chips, and deep-links to Threat Hunting (pre-filled `hunt` query) + filtered Detections + Alerts.
+- ✅ **Hunting packs** — each category carries a `hunt` KQL-style query surfaced as a one-click Hunt link.
+- Tests: 6 unit tests (`OwaspCoverageTest`, 26 assertions) — classify by action / ssrf-vs-injection / title-disambiguation / technique-fallback / unknown-null / all-ten-well-formed. Live coverage verified 8/10 (A02 Crypto, A04 Insecure-Design flagged as genuine gaps). Database-free classifier, off the ingestion hot path.
 
 ### Task 3 — OWASP API Top 10 → 🔴 (mostly missing)
 - 🔴 BOLA, function-level authz, mass assignment, excessive data exposure, inventory — need **API-specific detections + dashboard**.

@@ -46,6 +46,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
+    $r->get('/owasp',                  'views/owasp.php');
     $r->get('/detections/{id}',        'views/detections/editor.php');
     $r->get('/intel',                  'views/intel.php');
     $r->get('/playbooks',              'views/playbooks.php');
@@ -219,6 +220,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/ai/explain',            'api/v1/ai.php?action=explain');
     $r->post('/ai/generate-rule',      'api/v1/ai.php?action=generate_rule');
 
+    $r->get('/detections/owasp',       'api/v1/detections.php?action=owasp');
     $r->get('/admin/audit',            'api/v1/admin.php?action=audit');
     $r->post('/admin/switch-tenant',   'api/v1/admin.php?action=switch_tenant');
     $r->get('/admin/users',            'api/v1/admin.php?action=users');

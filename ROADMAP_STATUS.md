@@ -275,8 +275,8 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | # | Task | Start state |
 |---|---|---|
 | 0 | Analysis + 5 docs (PROJECT_STATE, ROADMAP_STATUS, CHANGELOG, GAP_ANALYSIS, COMPETITOR_ANALYSIS) | 🟢 in progress |
-| 1 | Detection Engine 3.0 (multi-layer + YARA/STIX-TAXII + quality/fatigue) | 🟡 ~70% exists |
-| 2 | OWASP Top 10 coverage (tagging/dashboards) | 🟡 rules exist |
+| 1 | Detection Engine 3.0 (multi-layer + YARA/STIX-TAXII + quality/fatigue) | ✅ COMPLETE |
+| 2 | OWASP Top 10 coverage (tagging/dashboards) | ✅ COMPLETE |
 | 3 | OWASP API Top 10 | 🔴 |
 | 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | 🟡 v3.1 |
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | 🟡 exists |
@@ -306,3 +306,14 @@ score + alert-fatigue + layer classification** (`Detection/Quality`, mig 0010). 
 Sigma, IOC, **STIX/TAXII** (`Intel/Stix`+`Taxii`+`FeedRunner`), versioning, simulation, testing,
 ATT&CK coverage, FP tracking. Tests: **78 passed / 0 failed / 347 assertions** (8 new). Additive,
 off the ingestion hot path, backward-compatible.
+
+### ✅ Task 2 — OWASP Top 10 coverage — COMPLETE (2026-06-13)
+Beyond tagging: a full A01–A10 **classifier + coverage report + dashboard + hunting packs**.
+`Detection/Owasp::classify()` maps detections/alerts/events to a category via priority-ordered
+sensor-action prefix → title-keyword hints → MITRE technique fallback (SSRF kept distinct from
+injection; SQLi/T1190 disambiguated to A03; benign → null). `Owasp::coverage($tenantId)` counts
+production detections + 30d alerts/events per category and computes `coverage_pct` and per-category
+status (gap/covered/active-threat), exposed at `GET /api/v1/detections/owasp`. New `/owasp` dashboard
+(A01–A10 cards, gap warnings, ATT&CK chips, deep-links to Hunt/Detections/Alerts). Tests: **84 passed /
+0 failed / 373 assertions** (6 new OWASP). Live coverage 8/10 — A02 (Crypto) & A04 (Insecure Design)
+flagged as real gaps. Database-free classifier, off the ingestion hot path, backward-compatible.
