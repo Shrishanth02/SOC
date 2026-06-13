@@ -42,14 +42,27 @@ define('SPECTRA_LOADED', true);
 // ════════════════════════════════════════════════════════════════════════════
 //  CONFIG
 // ════════════════════════════════════════════════════════════════════════════
+// Config resolution. Shared hosting (LiteSpeed/Apache) often does NOT pass shell
+// env vars into the web PHP process, so getenv() returns empty even when the
+// shell has them. Resolve from, in order: getenv() -> $_SERVER (.htaccess SetEnv)
+// -> $_ENV -> a co-located spectra_config.php (most reliable). Define the key in
+// that file on shared hosting; keep it un-served via .htaccess.
+$SPECTRA_FILECFG = is_file(__DIR__ . '/spectra_config.php') ? (include __DIR__ . '/spectra_config.php') : [];
+if (!is_array($SPECTRA_FILECFG)) $SPECTRA_FILECFG = [];
+$spectra_cfg = function (string $k, $default = null) use ($SPECTRA_FILECFG) {
+    $v = getenv($k);
+    if ($v === false || $v === '') $v = $_SERVER[$k] ?? $_ENV[$k] ?? ($SPECTRA_FILECFG[$k] ?? null);
+    return ($v === false || $v === null || $v === '') ? $default : $v;
+};
+
 $SPECTRA = [
-    'soc_url'           => getenv('SPECTRA_SOC_URL')          ?: 'https://socastra.spectranox.com/api/v1/events',
-    'api_key'           => getenv('SPECTRA_API_KEY')          ?: '',
-    'mode'              => getenv('SPECTRA_MODE')             ?: 'block',
-    'block_threshold'   => (int)(getenv('SPECTRA_BLOCK_THRESHOLD') ?: 12),
+    'soc_url'           => $spectra_cfg('SPECTRA_SOC_URL', 'https://socastra.spectranox.com/api/v1/events'),
+    'api_key'           => $spectra_cfg('SPECTRA_API_KEY', ''),
+    'mode'              => $spectra_cfg('SPECTRA_MODE', 'block'),
+    'block_threshold'   => (int)$spectra_cfg('SPECTRA_BLOCK_THRESHOLD', 12),
     'timeout'           => 8,
-    'trusted_proxies'   => array_values(array_filter(array_map('trim', explode(',', (string)getenv('SPECTRA_TRUSTED_PROXIES'))))),
-    'disable_paths'     => array_values(array_filter(array_map('trim', explode(',', (string)getenv('SPECTRA_DISABLE_PATHS'))))),
+    'trusted_proxies'   => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_TRUSTED_PROXIES', ''))))),
+    'disable_paths'     => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_DISABLE_PATHS', ''))))),
     'queue_file'        => sys_get_temp_dir() . '/spectra_queue.log',
     'state_dir'         => sys_get_temp_dir() . '/spectra_state',
     'queue_max_bytes'   => 50 * 1024 * 1024,

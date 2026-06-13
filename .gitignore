@@ -2,6 +2,7 @@
 .env
 .env.*
 *.env
+agents/spectra_config.php
 
 # ── Backups created during edits ──
 *.bak
