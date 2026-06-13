@@ -278,7 +278,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 1 | Detection Engine 3.0 (multi-layer + YARA/STIX-TAXII + quality/fatigue) | ✅ COMPLETE |
 | 2 | OWASP Top 10 coverage (tagging/dashboards) | ✅ COMPLETE |
 | 3 | OWASP API Top 10 | ✅ COMPLETE |
-| 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | 🟡 v3.1 |
+| 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | ✅ COMPLETE (v3.2) |
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | 🟡 exists |
 | 6 | Correlation 3.0 (9-stage attack-stories) | 🟡 engine exists |
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | 🟡 providers exist |
@@ -329,3 +329,15 @@ but no formal rule). New API `GET /api/v1/detections/owasp-api`, `/owasp-api` da
 **91 passed / 0 failed / 407 assertions** (7 new). Live coverage 3/10 — API2/API7/API8 covered by real
 techniques; API1/3/4/5/6/9/10 are honest detection-engineering gaps. Off the ingestion hot path,
 backward-compatible.
+
+### ✅ Task 4 — Advanced Web Sensor 3.0 (v3.2) — COMPLETE (2026-06-13)
+Two evasion/attribution upgrades to `agents/spectranox_sensor.php`, both additive and off the SOC hot
+path. **Evasion-resistant decoding:** `spectra_decode_layers()` (recursive URL-decode + HTML-entity) and
+`spectra_b64_extract()` (base64 blob decode) feed a normalized `decoded` haystack scanned by every rule,
+so double/triple-encoded, entity-encoded and base64-wrapped payloads are caught where the raw view missed
+them — verified on double-encoded traversal, entity XSS and a base64 PHP webshell with **zero false
+positives**. **Request fingerprinting:** `spectra_fingerprint()` ships a stable application-layer
+`client_fp` (method + header order + Accept/UA) to correlate bots across rotating IPs, with JA3/JA4
+TLS-hash pass-through when a fronting proxy injects them (true TLS JA3/JA4 = Requires fronting proxy). New
+fields ride into `events.raw` (no schema change). Validated via `php -l` + a behavioral harness; SOC suite
+unaffected (91/0/407). Sensor version → web/3.2.

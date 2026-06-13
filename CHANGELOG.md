@@ -43,6 +43,15 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   warnings, ATT&CK chips, Hunt/Detections/Alerts deep-links), sidebar nav. 7 new unit tests
   (`OwaspApiCoverageTest`, 34 assertions); suite **91/0/407**. Live coverage 3/10 — API2/API7/API8 covered
   by real techniques; API1/3/4/5/6/9/10 are honest detection-engineering gaps. Off the ingestion hot path.
+- **Task 4 (Advanced Web Sensor 3.0 → v3.2) — COMPLETE:** evasion-resistant decoding + request
+  fingerprinting in `agents/spectranox_sensor.php` (additive, off the SOC hot path). `spectra_decode_layers()`
+  (recursive URL-decode + HTML-entity) and `spectra_b64_extract()` (base64 blob decode) feed a normalized
+  `decoded` haystack scanned by every rule → catches double/triple-encoded, entity-encoded and base64-wrapped
+  payloads the raw view missed (verified: double-encoded traversal, entity XSS, base64 PHP webshell; zero FP).
+  `spectra_fingerprint()` ships a stable `client_fp` (method + header order + Accept/UA) for cross-IP bot
+  correlation + `request.header_order`, and passes through JA3/JA4 TLS hashes when a fronting proxy injects
+  them (true TLS JA3/JA4 = Requires fronting proxy). New fields ride into `events.raw` (no schema change).
+  Validated via `php -l` + behavioral harness; SOC suite unaffected (91/0/407). Sensor → web/3.2.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

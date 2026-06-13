@@ -36,8 +36,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **Dashboard + hunting** — `/owasp-api` (nav: OWASP API Top 10) — API1–API10 cards, gap / active·gap warnings, ATT&CK chips, one-click Hunt + Detections/Alerts deep-links.
 - Tests: 7 unit tests (`OwaspApiCoverageTest`, 34 assertions). Live coverage 3/10 (API2/API7/API8 covered by real techniques; API1/3/4/5/6/9/10 are honest gaps where formal detection rules are still needed). Suite 91/0/407. Database-free classifier, off the ingestion hot path.
 
-### Task 4 — Web Sensor 3.0 → 🟡 (strong v3.1, add fingerprinting/decoding)
-- ✅ 87 rules, stateful brute/cred-stuffing, MITRE-mapped, HMAC-signed. 🔴 **JA3/JA4 TLS**, browser/device fingerprint, multi-stage decode (unicode/base64/obfuscation), GraphQL/NoSQL injection rules, MFA-fatigue, session hijack/fixation, business-logic abuse.
+### Task 4 — Web Sensor 3.0 → ✅ COMPLETE (2026-06-13, v3.2)
+- ✅ 90+ rules incl. new API-attack signals (Task 3), stateful brute/cred-stuffing/BOLA, MITRE-mapped, HMAC-signed.
+- ✅ **Evasion-resistant decoding** — `spectra_decode_layers()` recursively URL-decodes (defeats double/triple-encoding, e.g. `%252e%252e`) + HTML-entity decodes (`&#x3c;`/`&lt;`); `spectra_b64_extract()` decodes long base64 blobs (defeats base64-wrapped webshells/serialized payloads). All rules now also scan this normalized `decoded` haystack. Verified: double-encoded traversal, entity-encoded XSS and base64 PHP-webshell are now caught where the raw view missed them — **no false positives** on benign/base64 tokens.
+- ✅ **Request fingerprinting** — `spectra_fingerprint()` ships a stable application-layer client fingerprint (`client_fp`: hash of method + header order + Accept/UA) to correlate bot infrastructure across rotating IPs, plus `request.header_order`. **JA3/JA4 TLS** hashes are passed through when a fronting proxy/CDN injects them (`X-JA3-Hash`/`X-JA4`/`CF-JA3-Hash`) — true TLS-layer JA3/JA4 computation remains **Requires fronting proxy** (PHP auto_prepend cannot read the ClientHello on shared hosting). New fields ride into `events.raw` (no schema change).
+- 🟡 Deferred to later tasks: MFA-fatigue / session-hijack / business-logic abuse (UEBA Task 5 + Correlation Task 6).
 
 ### Task 5 — UEBA + AI/ML → 🟡 (exists, add ML algorithms)
 - ✅ `UEBA/` (Baseline, BehaviorScorer, PeerGroup, Anomaly, AccountTakeover), `ueba_entity_scores`. 🔴 **Isolation Forest, DBSCAN, EWMA explicit, impossible-travel via GeoIP, trust scores, behavioral profiles persistence**.

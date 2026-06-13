@@ -27,8 +27,13 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   excluded → null; `active_gap` status), `GET /api/v1/detections/owasp-api`, `/owasp-api`
   dashboard + nav, `OwaspApiCoverageTest` (7). Suite 91/0/407. Live coverage 3/10 (API1/3/4/5/6/9/10
   honest detection-engineering gaps).
-- ▶ **Next: Task 4 — Advanced Web Sensor 3.0** (JA3/JA4, payload decoding, request
-  fingerprinting).
+- ✅ **Task 4 — Advanced Web Sensor 3.0 (v3.2)** — evasion-resistant decoding
+  (`spectra_decode_layers` recursive URL + HTML-entity; `spectra_b64_extract` base64) feeding a
+  normalized `decoded` haystack scanned by every rule, + request fingerprinting (`spectra_fingerprint`
+  → `client_fp`, JA3/JA4 proxy pass-through). Fields ride into `events.raw` (no schema change).
+  Validated via `php -l` + behavioral harness; suite 91/0/407.
+- ▶ **Next: Task 5 — UEBA + AI/ML** (IsolationForest/DBSCAN/EWMA, impossible travel,
+  trust scores).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

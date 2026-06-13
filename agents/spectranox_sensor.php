@@ -1,7 +1,7 @@
 <?php
 /**
  * ╔══════════════════════════════════════════════════════════════════════════╗
- * ║                  Spectranox Web Sensor v3.1 — Enterprise                  ║
+ * ║                  Spectranox Web Sensor v3.2 — Enterprise                  ║
  * ╠══════════════════════════════════════════════════════════════════════════╣
  * ║  Drop-in WAF + telemetry agent for PHP web apps.                          ║
  * ║  Install via auto_prepend_file (.htaccess / php.ini / .user.ini):         ║
@@ -306,6 +306,53 @@ function spectra_flatten($v, string $prefix = '', array &$out = []): array {
     }
     return $out;
 }
+
+// ── v3.2 evasion-resistant decoding ──
+// Recursively URL-decode (defeats double/triple-encoding like %252e%252e) then
+// HTML-entity decode (defeats &#x3c;/&lt; obfuscation). Returns the normalized form.
+function spectra_decode_layers(string $s, int $max = 3): string {
+    $prev = $s;
+    for ($i = 0; $i < $max; $i++) {
+        $dec = str_replace('+', ' ', rawurldecode($prev));
+        if ($dec === $prev) break;
+        $prev = $dec;
+    }
+    return html_entity_decode($prev, ENT_QUOTES | ENT_HTML5);
+}
+// Extract long base64 blobs and decode the printable ones (defeats base64-wrapped
+// payloads: encoded PHP/webshells, serialized objects). Bounded to keep it cheap.
+function spectra_b64_extract(string $s): string {
+    $out = '';
+    if (preg_match_all('~[A-Za-z0-9+/]{24,}={0,2}~', $s, $m)) {
+        $n = 0;
+        foreach ($m[0] as $tok) {
+            if (++$n > 12) break;
+            $d = base64_decode($tok, true);
+            if ($d !== false && $d !== '' && !preg_match('~[\x00-\x08\x0e-\x1f]~', $d)) {
+                $out .= ' ' . substr($d, 0, 2048);
+            }
+        }
+    }
+    return $out;
+}
+// HTTP request fingerprint (JA3/JA4 analogue at the application layer): a stable hash
+// over method + header order + Accept/UA. Correlates bot infrastructure across rotating
+// IPs. Passes through TLS JA3/JA4 hashes when a fronting proxy/CDN injects them.
+function spectra_fingerprint(array $headers, string $method, string $ua): array {
+    $order = [];
+    $get = '';
+    $h = [];
+    foreach ($headers as $k => $v) { $lk = strtolower((string)$k); $order[] = $lk; $h[$lk] = (string)$v; }
+    $sig = $method . '|' . implode(',', $order) . '|'
+         . ($h['accept'] ?? '') . '|' . ($h['accept-language'] ?? '') . '|'
+         . ($h['accept-encoding'] ?? '') . '|' . $ua;
+    return [
+        'client_fp'    => substr(hash('sha256', $sig), 0, 32),
+        'header_order' => implode(',', array_slice($order, 0, 40)),
+        'ja3'          => ($h['x-ja3-hash'] ?? $h['x-ja3'] ?? $h['cf-ja3-hash'] ?? '') ?: null,
+        'ja4'          => ($h['x-ja4-hash'] ?? $h['x-ja4'] ?? '') ?: null,
+    ];
+}
 $bodyHaystack = $body;
 if (str_contains($ct, 'application/json') && $body !== '') {
     $j = @json_decode($body, true);
@@ -332,13 +379,21 @@ foreach ($headers as $k => $v) {
     if (in_array($lk, ['cookie', 'authorization'], true)) continue; // contains secrets, scan only URL/body
     $headerHay .= $k . ': ' . $v . "\n";
 }
+// v3.2: aggressively-normalized view (multi-decode + base64) so encoding-based
+// WAF evasion is caught by the same rule set without altering what gets shipped.
+$decodedHay = spectra_decode_layers($urlHay) . ' ' . spectra_decode_layers($paramHay)
+            . ' ' . spectra_decode_layers($bodyHaystack)
+            . spectra_b64_extract($paramHay . ' ' . $bodyHaystack);
+$decodedHay = substr($decodedHay, 0, 32768);
+
 $haystacks = [
-    'url'    => $urlHay,
-    'param'  => $paramHay,
-    'body'   => $bodyHaystack,
-    'cookie' => $cookieHay,
-    'header' => $headerHay,
-    'ua'     => $ua,
+    'url'     => $urlHay,
+    'param'   => $paramHay,
+    'body'    => $bodyHaystack,
+    'cookie'  => $cookieHay,
+    'header'  => $headerHay,
+    'ua'      => $ua,
+    'decoded' => $decodedHay,
 ];
 
 foreach ($RULES as $rid => [$re, $w, $tech, $cat]) {
@@ -351,8 +406,8 @@ foreach ($RULES as $rid => [$re, $w, $tech, $cat]) {
         if (@preg_match($re, $headerHay) === 1) { $findings[$rid] = [$w, $tech, 'header', $cat]; $score += $w; }
         continue;
     }
-    // Most rules: try URL, then params, then body
-    foreach (['url', 'param', 'body', 'cookie'] as $where) {
+    // Most rules: try URL, then params, then body, then the decoded/normalized view
+    foreach (['url', 'param', 'body', 'cookie', 'decoded'] as $where) {
         if (@preg_match($re, $haystacks[$where]) === 1) {
             $findings[$rid] = [$w, $tech, $where, $cat];
             $score += $w;
@@ -455,6 +510,7 @@ if (!$findings) {
 $primary = array_key_first($findings) ?? 'web.heartbeat';
 $cats    = array_unique(array_column($findings, 3));
 $techs   = array_values(array_unique(array_filter(array_column($findings, 1))));
+$fp      = spectra_fingerprint($headers, $method, $ua);
 
 $ev = [
     'occurred_at'      => date('c'),
@@ -476,12 +532,17 @@ $ev = [
     'risk_score'       => $score,
     'findings'         => array_map(fn($f) => ['weight'=>$f[0],'tech'=>$f[1],'where'=>$f[2],'category'=>$f[3]], $findings),
     'categories'       => array_values($cats),
+    'client_fp'        => $fp['client_fp'],
+    'ja3'              => $fp['ja3'],
+    'ja4'              => $fp['ja4'],
     'request'          => [
-        'method'  => $method,
-        'path'    => substr($reqPath, 0, 512),
-        'query'   => substr((string)($_SERVER['QUERY_STRING'] ?? ''), 0, 2048),
-        'referer' => substr((string)($headers['Referer'] ?? $headers['referer'] ?? ''), 0, 512),
-        'host'    => (string)($_SERVER['HTTP_HOST'] ?? ''),
+        'method'       => $method,
+        'path'         => substr($reqPath, 0, 512),
+        'query'        => substr((string)($_SERVER['QUERY_STRING'] ?? ''), 0, 2048),
+        'referer'      => substr((string)($headers['Referer'] ?? $headers['referer'] ?? ''), 0, 512),
+        'host'         => (string)($_SERVER['HTTP_HOST'] ?? ''),
+        'fingerprint'  => $fp['client_fp'],
+        'header_order' => $fp['header_order'],
     ],
     'nonce'            => bin2hex(random_bytes(8)),
     'event_ts'         => $now,
@@ -526,7 +587,7 @@ function spectra_post(string $url, string $apiKey, array $event, int $timeout, s
             'X-API-Key: ' . $apiKey,
             'X-Spectra-Timestamp: ' . $ts,
             'X-Spectra-Signature: sha256=' . $sig,
-            'X-Spectra-Sensor: web/3.1',
+            'X-Spectra-Sensor: web/3.2',
         ],
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => $timeout,
