@@ -1,0 +1,32 @@
+title: LOLBin Signed-Binary Proxy Execution
+id: 7c3a1f90-2b4d-4e61-9a77-0f5c2d8e1a01
+status: stable
+description: Abuse of trusted Windows binaries (rundll32, regsvr32, mshta, installutil, cmstp, msbuild, wmic) to proxy-execute attacker code, bypassing application control. Matches known LOLBin invocation patterns rather than the bare binary name to keep false positives low.
+author: Spectranox
+tags:
+  - attack.defense_evasion
+  - attack.execution
+  - attack.t1218
+  - attack.t1218.005
+  - attack.t1218.010
+  - attack.t1218.011
+  - attack.t1047
+logsource:
+  category: process
+detection:
+  mshta:
+    command_line|re|i: mshta(\.exe)?\s+.*(https?:|javascript:|vbscript:|\.hta)
+  regsvr32:
+    command_line|re|i: regsvr32(\.exe)?\s+.*(/i:http|scrobj\.dll|\.sct|/s\s+/u|/u\s+/s)
+  rundll32:
+    command_line|re|i: rundll32(\.exe)?\s+.*(javascript:|url\.dll,\s*(File|Open)ProtocolHandler|,\s*OpenURL|http)
+  installutil:
+    command_line|re|i: installutil(\.exe)?\s+.*/(logfile=|u\b|U\b)
+  cmstp:
+    command_line|re|i: cmstp(\.exe)?\s+.*/(s|ni|au)\b
+  msbuild_temp:
+    command_line|re|i: msbuild(\.exe)?\s+.*(temp|appdata|users.public|programdata).*\.(csproj|xml|targets)
+  wmic_exec:
+    command_line|re|i: wmic\s+.*process\s+call\s+create
+  condition: 1 of them
+level: high

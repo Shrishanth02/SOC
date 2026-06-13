@@ -282,7 +282,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | ✅ COMPLETE |
 | 6 | Correlation 3.0 (9-stage attack-stories) | ✅ COMPLETE |
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | ✅ COMPLETE |
-| 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | 🟡 agent exists |
+| 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | ✅ COMPLETE |
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | 🔴 |
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
@@ -374,3 +374,14 @@ Feodo C2, abuse.ch URLhaus, blocklist.de, **CISA KEV**) in `cli/seed.php`; added
 migration 0013 (`cve` IOC kind + `kev` feed format) and `FeedRunner::parseKev()` (CVE IOCs, conf 90,
 ransomware→CRITICAL). Live run imported **34,689 real IOCs** (incl. 1,619 KEV CVEs), now matched locally
 against events. 2 new unit tests; suite 102/0/428. Additive migration, off the ingestion hot path.
+
+### ✅ Task 8 — Endpoint Security — COMPLETE (2026-06-13)
+Endpoint detection runs through the single Sigma+YARA+IOC+UEBA `Detection\Engine` (no parallel engine) over
+`endpoint_agent` process telemetry. Extended the existing Sigma content with **5 MITRE-mapped, FP-guarded
+detection packs** (`data_detections/builtin/`): LOLBin signed-binary proxy execution (T1218.*/T1047),
+scheduled-task persistence (T1053.005), defense-evasion / disable-tools / clear-logs / AMSI bypass
+(T1562.001/T1070.001), registry-hive + NTDS credential dumping (T1003.002/.003), Linux reverse shell
+(T1059.004). **Bonus root-cause engine fix:** `core/Sigma::evalCondition` did not support `1 of them` /
+`N of them` (only `any/all of`), silently disabling every rule using it — including the production
+`credential_dump_lsass` and `lateral_psexec`, which now fire again. 6 new unit tests (`Task8EndpointTest`,
+incl. quantifier regression guard); suite 107/0/443. Rules seeded as production; off the ingestion hot path.

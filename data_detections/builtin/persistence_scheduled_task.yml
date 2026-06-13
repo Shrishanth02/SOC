@@ -1,0 +1,18 @@
+title: Suspicious Scheduled Task Persistence
+id: 9d2e6b14-5a83-4c70-8e19-3b7f0a4c2d02
+status: stable
+description: Creation of a scheduled task whose action launches a script host, shell, LOLBin, a remote URL, or a binary from a user-writable directory — a common persistence/execution technique. Plain admin task creation without these traits does not match.
+author: Spectranox
+tags:
+  - attack.persistence
+  - attack.execution
+  - attack.t1053.005
+logsource:
+  category: process
+detection:
+  schtasks:
+    command_line|re|i: schtasks\s+/create\b.*(/tr\s+.*(powershell|pwsh|cmd\.exe|cmd\s|wscript|cscript|mshta|rundll32|regsvr32|bitsadmin|certutil|temp|appdata|http))
+  posh_task:
+    command_line|re|i: (register-scheduledtask|new-scheduledtask(action)?)\b.*(powershell|pwsh|cmd|mshta|wscript|cscript|temp|appdata|http)
+  condition: 1 of them
+level: high

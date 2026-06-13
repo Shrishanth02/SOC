@@ -77,6 +77,14 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   migration 0013 (`cve` IOC kind + `kev` feed format) + `FeedRunner::parseKev()` (CVE IOCs, confidence 90,
   ransomware-linked → CRITICAL). Live run imported **34,689 real IOCs** (incl. 1,619 KEV CVEs), now matched
   locally against ingested events. 2 new unit tests; suite **102/0/428**. Additive migration, off the hot path.
+- **Task 8 (Endpoint Security) — COMPLETE:** extended the existing Sigma detection content (no parallel
+  engine — endpoint events run through the single `Detection\Engine`) with 5 MITRE-mapped, FP-guarded packs in
+  `data_detections/builtin/`: LOLBin signed-binary proxy execution (T1218.*/T1047), scheduled-task persistence
+  (T1053.005), defense-evasion/disable-tools/clear-logs/AMSI (T1562.001/T1070.001), registry-hive + NTDS
+  credential dumping (T1003.002/.003), Linux reverse shell (T1059.004). **Root-cause engine fix:**
+  `core/Sigma::evalCondition` did not understand `1 of them` / `N of them` (only `any/all of`), silently
+  disabling every rule using it — including the production `credential_dump_lsass` and `lateral_psexec`, which
+  now fire again. 6 new unit tests (`Task8EndpointTest`); suite **107/0/443**. Rules seeded production, off the hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

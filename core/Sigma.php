@@ -154,21 +154,23 @@ final class Sigma
         $cond = trim($condition);
         if ($cond === '' || $cond === '*') return (bool)array_sum(array_map('intval', $matched));
 
-        // any of them
-        if (preg_match('/^any of (\w+\*?|them)$/i', $cond, $m)) {
-            $key = $m[1];
-            if ($key === 'them') return in_array(true, $matched, true);
-            $prefix = rtrim($key, '*');
-            foreach ($matched as $k => $v) if ($v && str_starts_with($k, $prefix)) return true;
-            return false;
-        }
-        if (preg_match('/^all of (\w+\*?|them)$/i', $cond, $m)) {
-            $key = $m[1];
-            if ($key === 'them') return !in_array(false, $matched, true) && !empty($matched);
-            $prefix = rtrim($key, '*');
-            $found = false;
-            foreach ($matched as $k => $v) if (str_starts_with($k, $prefix)) { if (!$v) return false; $found = true; }
-            return $found;
+        // Quantified selection: "<N|any|all> of <them|selection*>".
+        // N is the minimum number of matching selections (Sigma standard;
+        // "1 of them" == "any of them"). Covers any/all/numeric in one path.
+        if (preg_match('/^(\d+|any|all) of (\w+\*?|them)$/i', $cond, $m)) {
+            $quant = strtolower($m[1]);
+            $key   = $m[2];
+            if ($key === 'them') {
+                $flags = array_values($matched);
+            } else {
+                $prefix = rtrim($key, '*');
+                $flags = [];
+                foreach ($matched as $k => $v) if (str_starts_with($k, $prefix)) $flags[] = $v;
+            }
+            $trueCount = count(array_filter($flags));
+            if ($quant === 'all') return $flags !== [] && $trueCount === count($flags);
+            if ($quant === 'any') return $trueCount >= 1;
+            return $trueCount >= max(1, (int)$quant);
         }
 
         // Tokenize a boolean expression of identifiers + and/or/not + parens,

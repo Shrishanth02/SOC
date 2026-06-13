@@ -1,0 +1,20 @@
+title: Defense Evasion — Disable Security Tools or Clear Logs
+id: a4f8c270-6e91-4b3a-9c52-1d6e2f0b3c03
+status: stable
+description: Tampering with endpoint defenses — disabling Microsoft Defender real-time protection or adding exclusions, stopping AV/EDR services, clearing Windows event logs, deleting the USN journal, or patching AMSI in-memory. Strong defense-evasion signal that precedes hands-on-keyboard activity.
+author: Spectranox
+tags:
+  - attack.defense_evasion
+  - attack.t1562.001
+  - attack.t1070.001
+logsource:
+  category: process
+detection:
+  disable_defender:
+    command_line|re|i: (set-mppreference\s+.*-disable(realtimemonitoring|behaviormonitoring|ioavprotection|scriptscanning)|add-mppreference\s+.*-exclusion(path|process|extension)|net\s+stop\s+.*(windefend|sense|mssense)|sc\s+(stop|config)\s+(windefend|sense))
+  clear_logs:
+    command_line|re|i: (wevtutil\s+(cl|clear-log)\b|clear-eventlog\b|fsutil\s+usn\s+deletejournal|wmic\s+nteventlog.*cleareventlog)
+  amsi_bypass:
+    command_line|re|i: (amsiinitfailed|amsiscanbuffer|\[ref\]\.assembly\.gettype\(.*amsi)
+  condition: 1 of them
+level: high

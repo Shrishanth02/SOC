@@ -1,0 +1,25 @@
+title: Linux Reverse / Interactive Shell Execution
+id: e6c0a492-8013-4b75-9e24-3f8a4b2d5e05
+status: stable
+description: Spawning of an interactive or reverse shell on a Linux endpoint — bash /dev/tcp redirection, netcat with -e, mkfifo backpipes, socat exec, or a Python/Perl/Ruby PTY one-liner. Classic post-exploitation command-and-control.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.command_and_control
+  - attack.t1059.004
+logsource:
+  product: linux
+  category: process
+detection:
+  bash_tcp:
+    command_line|re|i: (bash|sh)\s+-i\s+.*>&?\s*/dev/(tcp|udp)/
+  nc_exec:
+    command_line|re|i: (nc|ncat|netcat)\s+.*-e\s+/(bin|usr/bin)/(ba)?sh|(nc|ncat)\s+-[a-z]*e\b
+  mkfifo_backpipe:
+    command_line|re|i: mkfifo\s+/tmp/.*(nc|/bin/(ba)?sh|/dev/tcp)
+  socat_exec:
+    command_line|re|i: socat\s+.*exec:\s*'?/bin/(ba)?sh
+  scripting_pty:
+    command_line|re|i: (python[0-9]?\s+-c\s+.*(pty\.spawn|socket.*connect)|perl\s+-e\s+.*socket|ruby\s+-e\s+.*TCPSocket)
+  condition: 1 of them
+level: critical

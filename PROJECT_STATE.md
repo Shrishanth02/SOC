@@ -47,7 +47,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   (abuse.ch Feodo/URLhaus, blocklist.de, CISA KEV) + CISA KEV ingestion (migration 0013
   `cve` kind/`kev` format, `FeedRunner::parseKev`). Live run imported 34,689 IOCs (1,619 KEV
   CVEs). `Task7IntelTest` +2. Suite 102/0/428.
-- ▶ **Next: Task 8 — Endpoint Security** (LOLBin/Mimikatz/ransomware detection packs).
+- ✅ **Task 8 — Endpoint Security** — extended existing Sigma content with 5 MITRE-mapped
+  packs (LOLBin proxy-exec, scheduled-task persistence, defense-evasion, registry-hive/NTDS
+  credential dumping, Linux reverse shell). Root-cause engine fix: `core/Sigma::evalCondition`
+  now supports `1 of them`/`N of them` (was only any/all) — revived dead production rules
+  `credential_dump_lsass` + `lateral_psexec`. `Task8EndpointTest` (6). Suite 107/0/443.
+- ▶ **Next: Task 9 — Cloud Security Platform** (AWS/Azure/GCP/K8s detections + posture).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
