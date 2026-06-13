@@ -71,9 +71,9 @@ switch ($action) {
         $counts = array_map(fn($v) => (int)($v ?? 0), $counts);
 
         $out = ['data' => $rows, 'counts' => $counts, 'scope' => $isSuper ? 'all_clients' : 'tenant'];
-        // Client list for the filter dropdown (super_admin only).
+        // Client list for the filter dropdown (super_admin only; hide operator tenant).
         if ($isSuper) {
-            $out['tenants'] = DB::all("SELECT id, name FROM tenants WHERE status='active' ORDER BY name");
+            $out['tenants'] = DB::all("SELECT id, name FROM tenants WHERE status='active' AND id <> :h ORDER BY name", ['h' => (string)Auth::homeTenantId()]);
         }
         echo json_encode($out);
         return;

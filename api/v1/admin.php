@@ -193,7 +193,7 @@ switch ($action) {
                $w ORDER BY k.created_at DESC", $p
         );
         $out = ['data' => $rows, 'scope' => $isSuper ? 'all' : 'tenant'];
-        if ($isSuper) $out['tenants'] = DB::all("SELECT id, name FROM tenants WHERE status='active' ORDER BY name");
+        if ($isSuper) $out['tenants'] = DB::all("SELECT id, name FROM tenants WHERE status='active' AND id <> :h ORDER BY name", ['h' => (string)Auth::homeTenantId()]);
         echo json_encode($out);
         return;
 

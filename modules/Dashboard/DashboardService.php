@@ -112,12 +112,14 @@ final class DashboardService
     public static function mssp(bool $isSuper): array
     {
         if (!$isSuper) return ['error' => 'forbidden', 'variant' => 'mssp'];
+        $home = (string)\Spectranox\Core\Auth::homeTenantId(); // hide operator tenant
         $tenants = DB::all(
             "SELECT t.id, t.name, t.tier,
                     (SELECT COUNT(*) FROM alerts a WHERE a.tenant_id=t.id AND a.status='open') open_alerts,
                     (SELECT COUNT(*) FROM cases c WHERE c.tenant_id=t.id AND c.status<>'closed') open_cases,
                     (SELECT COUNT(*) FROM assets s WHERE s.tenant_id=t.id) assets
-               FROM tenants t WHERE t.status='active' ORDER BY open_alerts DESC LIMIT 200"
+               FROM tenants t WHERE t.status='active' AND t.id <> :h ORDER BY open_alerts DESC LIMIT 200",
+            ['h' => $home]
         );
         foreach ($tenants as &$row) {
             $row['risk'] = self::riskScore(0, 0, (int)$row['open_alerts']);

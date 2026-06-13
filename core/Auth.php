@@ -267,6 +267,16 @@ final class Auth
     public static function user(): ?array { return self::$user; }
     public static function apiKey(): ?array { return self::$apiKey; }
 
+    /**
+     * The logged-in user's HOME tenant id. For a super_admin this is the operator
+     * (platform) tenant — infrastructure that must be hidden from client lists /
+     * pickers. Stable even when a super_admin switches into a client's context.
+     */
+    public static function homeTenantId(): ?string
+    {
+        return self::$user['tenant_id'] ?? ($_SESSION['tenant_id'] ?? null);
+    }
+
     public static function logout(): void
     {
         self::startSession();
