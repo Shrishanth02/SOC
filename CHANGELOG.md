@@ -5,6 +5,19 @@ Format loosely follows Keep a Changelog. Dates are absolute.
 
 ## [Unreleased]
 
+### 2026-06-13 — Enterprise SOC/XDR Upgrade
+- **Analysis phase:** full codebase inventory (19 modules, 47 tables, 399 detections,
+  156 routes). Generated `docs/GAP_ANALYSIS.md` (per-task current state for all 19 tasks)
+  and `docs/COMPETITOR_ANALYSIS.md` (capability map vs Sentinel/Splunk/CrowdStrike/Elastic/
+  …). Strategy: upgrade-in-place, additive, off the ingestion hot path. `ROADMAP_STATUS.md`
+  updated with the 19-task plan.
+- **Task 1 (Detection Engine 3.0) — increment 1:** detection-health analytics. New
+  `Detection\Quality` service — layer classification + 0-100 quality score (tested-state,
+  FP rate, ATT&CK mapping, performance, firing) + 0-100 alert-fatigue (30d volume vs analyst
+  engagement). Migration 0010 (additive nullable columns); worker recomputes hourly
+  (minute 50, off hot path); Quality/Fatigue/layer surfaced in the Detections list. Scored
+  all 399 rules (avg Q 62.6). Backward-compatible, reversible.
+
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands
   (`/opt/alt/php81/usr/bin/php …/cli/worker.php`), the worker + queue now fire
