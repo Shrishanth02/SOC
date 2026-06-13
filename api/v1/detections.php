@@ -7,7 +7,7 @@ if (!defined("BASE_PATH")) {
 }
 
 use Spectranox\Core\{Auth, DB, Tenant, Ulid, Csrf, Sigma, Audit, Http\Request};
-use Spectranox\Modules\Detection\{RuleTester, PerformanceScorer, Coverage, DependencyManager, Owasp};
+use Spectranox\Modules\Detection\{RuleTester, PerformanceScorer, Coverage, DependencyManager, Owasp, OwaspApi};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -83,6 +83,11 @@ switch ($action) {
     case 'owasp':            // OWASP Top 10 (2021) coverage matrix (Task 2)
         Auth::require('detection.read');
         echo json_encode(Owasp::coverage($tid));
+        return;
+
+    case 'owasp_api':        // OWASP API Security Top 10 (2023) coverage matrix (Task 3)
+        Auth::require('detection.read');
+        echo json_encode(OwaspApi::coverage($tid));
         return;
 
     case 'performance':

@@ -21,8 +21,14 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   title/technique → A01–A10), `coverage($tenant)` report, `GET /api/v1/detections/owasp`,
   `/owasp` dashboard + nav, `OwaspCoverageTest` (6). Suite 84/0/373. Live coverage
   8/10 (A02/A04 real gaps).
-- ▶ **Next: Task 3 — OWASP API Top 10** (BOLA, function-level authz, mass assignment,
-  excessive data exposure, inventory).
+- ✅ **Task 3 — OWASP API Top 10 (2023)** — new API-attack sensor detections
+  (`api.graphql_introspection`/`mass_assignment`/`jwt_alg_confusion`/`graphql_batch` +
+  stateful `api.bola_enum`), `Detection/OwaspApi` classifier + `coverage($tenant)` (injection
+  excluded → null; `active_gap` status), `GET /api/v1/detections/owasp-api`, `/owasp-api`
+  dashboard + nav, `OwaspApiCoverageTest` (7). Suite 91/0/407. Live coverage 3/10 (API1/3/4/5/6/9/10
+  honest detection-engineering gaps).
+- ▶ **Next: Task 4 — Advanced Web Sensor 3.0** (JA3/JA4, payload decoding, request
+  fingerprinting).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

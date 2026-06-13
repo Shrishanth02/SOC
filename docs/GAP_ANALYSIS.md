@@ -29,8 +29,12 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **Hunting packs** — each category carries a `hunt` KQL-style query surfaced as a one-click Hunt link.
 - Tests: 6 unit tests (`OwaspCoverageTest`, 26 assertions) — classify by action / ssrf-vs-injection / title-disambiguation / technique-fallback / unknown-null / all-ten-well-formed. Live coverage verified 8/10 (A02 Crypto, A04 Insecure-Design flagged as genuine gaps). Database-free classifier, off the ingestion hot path.
 
-### Task 3 — OWASP API Top 10 → 🔴 (mostly missing)
-- 🔴 BOLA, function-level authz, mass assignment, excessive data exposure, inventory — need **API-specific detections + dashboard**.
+### Task 3 — OWASP API Top 10 (2023) → ✅ COMPLETE (2026-06-13)
+- ✅ **API-specific sensor detections (new)** — added to `agents/spectranox_sensor.php` (additive `$RULES` + one stateful detector): `api.graphql_introspection` (API9 schema recon), `api.mass_assignment` (API3, privilege fields set truthy in body/params; JSON + form, no-FP verified), `api.jwt_alg_confusion` (API2, jku/x5u/kid key-injection), `api.graphql_batch` (API4, batched-query resource consumption), and `api.bola_enum`/`api.bola_enum_high` (API1, stateful object-id enumeration on `/api/*/{id}` per-IP/10-min window, thresholds 40/120).
+- ✅ **API1–API10 classifier** — `Detection/OwaspApi::classify()` maps detections/alerts/events via action prefix → title hints → MITRE technique. Classic injection is **intentionally excluded** (not an API-2023 category) and classifies to null, keeping this view distinct from the web Top 10.
+- ✅ **Coverage report + API** — `OwaspApi::coverage($tenant)` (production detections + 30d alerts/events per category, `active_gap` status when attacked-but-unmapped); `GET /api/v1/detections/owasp-api`.
+- ✅ **Dashboard + hunting** — `/owasp-api` (nav: OWASP API Top 10) — API1–API10 cards, gap / active·gap warnings, ATT&CK chips, one-click Hunt + Detections/Alerts deep-links.
+- Tests: 7 unit tests (`OwaspApiCoverageTest`, 34 assertions). Live coverage 3/10 (API2/API7/API8 covered by real techniques; API1/3/4/5/6/9/10 are honest gaps where formal detection rules are still needed). Suite 91/0/407. Database-free classifier, off the ingestion hot path.
 
 ### Task 4 — Web Sensor 3.0 → 🟡 (strong v3.1, add fingerprinting/decoding)
 - ✅ 87 rules, stateful brute/cred-stuffing, MITRE-mapped, HMAC-signed. 🔴 **JA3/JA4 TLS**, browser/device fingerprint, multi-stage decode (unicode/base64/obfuscation), GraphQL/NoSQL injection rules, MFA-fatigue, session hijack/fixation, business-logic abuse.

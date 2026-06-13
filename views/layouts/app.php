@@ -63,6 +63,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
         ['/endpoints',   'Endpoints',       'M9 17v-6h13M9 17H4V5a2 2 0 012-2h11a2 2 0 012 2v6'],
         ['/detections',  'Detections',      'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z'],
         ['/owasp',       'OWASP Top 10',    'M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z M9 12l2 2 4-4'],
+        ['/owasp-api',   'OWASP API Top 10','M12 2l8 4v6c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z M8.5 11.5h7 M12 8v7'],
         ['/attack',      'ATT&CK Matrix',   'M3 3h18v18H3z M3 9h18 M3 15h18 M9 3v18 M15 3v18'],
         ['/geomap',      'Threat Map',      'M12 3a9 9 0 100 18 9 9 0 000-18z M3 12h18 M12 3c2.6 2.7 2.6 13.3 0 18 M12 3c-2.6 2.7-2.6 13.3 0 18'],
         ['/intel',       'Threat Intel',    'M12 8v4l3 2M3 12a9 9 0 1018 0 9 9 0 00-18 0z'],

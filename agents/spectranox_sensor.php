@@ -205,6 +205,16 @@ $RULES = [
   // ────── PARAMETER POLLUTION / ABUSE ──────
   'abuse.proto_pollute'=>['~__proto__|constructor\[prototype\]|prototype\[__proto__\]~i',         8,  'T1190', 'abuse'],
   'abuse.host_alt'    => ['~\$(\{|\(|HTTP_HOST|SERVER_NAME)|\#\{~',                               4,  'T1190', 'abuse'],
+
+  // ────── OWASP API SECURITY TOP 10 (2023) ──────
+  // API9 — Improper inventory: GraphQL schema introspection (recon of the API surface)
+  'api.graphql_introspection' => ['~"query"\s*:\s*"[^"]*__schema\b|\bquery\s+IntrospectionQuery\b|__schema\s*[\{\(]|\b__type\s*\(\s*name\s*:~i', 5, 'T1592', 'api'],
+  // API3 — Mass assignment: privilege/authorization fields set to a truthy value in the request
+  'api.mass_assignment'       => ['~\b(is_?admin|isadmin|role_?id|is_?superuser|is_?staff|user_?role|is_?verified|email_?verified|is_?active)"?\s*[:=]\s*"?(1|true|admin|root|superuser|yes)\b~i', 6, 'T1068', 'api'],
+  // API2 — JWT key-injection / alg-confusion (jku/x5u/kid header manipulation)
+  'api.jwt_alg_confusion'     => ['~"(jku|x5u)"\s*:\s*"https?://|"kid"\s*:\s*"[^"]*(\.\./|/etc/|\bunion\b|sleep\(|;)~i', 8, 'T1552', 'api'],
+  // API4 — Unrestricted resource consumption: batched GraphQL queries (>=2 query ops in one array)
+  'api.graphql_batch'         => ['~^\s*\[\s*\{[^\]]*"query"\s*:.*"query"\s*:~is',                6,  'T1499', 'api'],
 ];
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -405,6 +415,26 @@ if (empty($headers['Accept-Encoding']) && empty($headers['accept-encoding']))   
 if ($missingHeaders >= 2 && !empty($ua) && !preg_match('~Mozilla|Chrome|Safari|Firefox|Edge~i', $ua)) {
     $findings['bot.missing_browser_headers'] = [4, 'T1595', 'header', 'bot'];
     $score += 4;
+}
+
+// API1 (BOLA/IDOR) — object-id enumeration: many DISTINCT object ids on /api/*/{id}
+// endpoints from one IP in a 10-min window indicates scripted authorization probing.
+if (preg_match('~/api/~i', $reqPath)) {
+    $objId = null;
+    if (preg_match('~/(\d{1,12})(?:/|$)~', $reqPath, $m))        $objId = $m[1];   // /api/users/123
+    elseif (preg_match('~[?&]id=(\d{1,12})\b~', $reqUri, $m))    $objId = $m[1];   // /api/item?id=123
+    if ($objId !== null) {
+        $bolaState = $SPECTRA['state_dir'] . "/b_$ipKey.dat";
+        $bs = is_file($bolaState) ? @json_decode((string)@file_get_contents($bolaState), true) : null;
+        $bs = is_array($bs) ? $bs : ['w' => $now, 'ids' => []];
+        if ($now - (int)($bs['w'] ?? 0) > 600) $bs = ['w' => $now, 'ids' => []];
+        $bs['ids'][$objId] = $now;
+        foreach ($bs['ids'] as $k => $t) if ($now - (int)$t > 600) unset($bs['ids'][$k]);
+        @file_put_contents($bolaState, json_encode($bs), LOCK_EX);
+        $distinct = count($bs['ids']);
+        if ($distinct > 40)  { $findings['api.bola_enum']      = [6, 'T1190', 'rate', 'api']; $score += 6; }
+        if ($distinct > 120) { $findings['api.bola_enum_high'] = [9, 'T1190', 'rate', 'api']; $score += 9; }
+    }
 }
 
 // ════════════════════════════════════════════════════════════════════════════

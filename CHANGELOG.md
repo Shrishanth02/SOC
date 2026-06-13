@@ -33,6 +33,16 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   sidebar nav entry. 6 new unit tests (`OwaspCoverageTest`, 26 assertions); suite **84/0/373**. Live
   coverage 8/10 — A02 (Crypto) & A04 (Insecure Design) flagged as real gaps. Database-free classifier,
   off the ingestion hot path, backward-compatible.
+- **Task 3 (OWASP API Security Top 10 2023) — COMPLETE:** new API-attack detections + coverage subsystem.
+  Web sensor (additive, no-FP verified) gains `api.graphql_introspection`, `api.mass_assignment`,
+  `api.jwt_alg_confusion`, `api.graphql_batch` regex rules + a stateful `api.bola_enum`/`_high` object-id
+  enumeration detector (`/api/*/{id}`, per-IP 10-min window, thresholds 40/120). New `Detection\OwaspApi`
+  classifier (action → title → MITRE technique; classic injection intentionally excluded → null, keeping it
+  distinct from the web Top 10) + `coverage($tenant)` with an `active_gap` status (attacked but unmapped).
+  New API `GET /api/v1/detections/owasp-api`, `/owasp-api` dashboard (API1–API10 cards, gap/active·gap
+  warnings, ATT&CK chips, Hunt/Detections/Alerts deep-links), sidebar nav. 7 new unit tests
+  (`OwaspApiCoverageTest`, 34 assertions); suite **91/0/407**. Live coverage 3/10 — API2/API7/API8 covered
+  by real techniques; API1/3/4/5/6/9/10 are honest detection-engineering gaps. Off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

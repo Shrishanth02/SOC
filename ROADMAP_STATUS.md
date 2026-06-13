@@ -277,7 +277,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 0 | Analysis + 5 docs (PROJECT_STATE, ROADMAP_STATUS, CHANGELOG, GAP_ANALYSIS, COMPETITOR_ANALYSIS) | 🟢 in progress |
 | 1 | Detection Engine 3.0 (multi-layer + YARA/STIX-TAXII + quality/fatigue) | ✅ COMPLETE |
 | 2 | OWASP Top 10 coverage (tagging/dashboards) | ✅ COMPLETE |
-| 3 | OWASP API Top 10 | 🔴 |
+| 3 | OWASP API Top 10 | ✅ COMPLETE |
 | 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | 🟡 v3.1 |
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | 🟡 exists |
 | 6 | Correlation 3.0 (9-stage attack-stories) | 🟡 engine exists |
@@ -317,3 +317,15 @@ status (gap/covered/active-threat), exposed at `GET /api/v1/detections/owasp`. N
 (A01–A10 cards, gap warnings, ATT&CK chips, deep-links to Hunt/Detections/Alerts). Tests: **84 passed /
 0 failed / 373 assertions** (6 new OWASP). Live coverage 8/10 — A02 (Crypto) & A04 (Insecure Design)
 flagged as real gaps. Database-free classifier, off the ingestion hot path, backward-compatible.
+
+### ✅ Task 3 — OWASP API Security Top 10 (2023) — COMPLETE (2026-06-13)
+More than tags: **new API-attack sensor detections + classifier + coverage + dashboard + hunting**.
+Added to the web sensor (additive, no-FP verified): `api.graphql_introspection`, `api.mass_assignment`,
+`api.jwt_alg_confusion`, `api.graphql_batch` regex rules + a stateful `api.bola_enum`/`_high` object-id
+enumeration detector on `/api/*/{id}`. `Detection/OwaspApi::classify()` maps to API1–API10 via action →
+title → technique; classic injection is intentionally excluded (not an API-2023 category → null), keeping
+this distinct from the web Top 10. `OwaspApi::coverage($tenantId)` adds an `active_gap` status (attacked
+but no formal rule). New API `GET /api/v1/detections/owasp-api`, `/owasp-api` dashboard + nav. Tests:
+**91 passed / 0 failed / 407 assertions** (7 new). Live coverage 3/10 — API2/API7/API8 covered by real
+techniques; API1/3/4/5/6/9/10 are honest detection-engineering gaps. Off the ingestion hot path,
+backward-compatible.
