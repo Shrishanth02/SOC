@@ -31,8 +31,10 @@ switch ($action) {
         $target = (string)($body['tenant'] ?? $_GET['tenant'] ?? '');
         if (session_status() !== PHP_SESSION_ACTIVE) @session_start();
         if ($target === '' || $target === 'self') {
-            unset($_SESSION['active_tenant']);
-            $resolved = '';
+            // Explicit operator view — store the home tenant so it's sticky and
+            // distinct from "no selection" (which defaults to the first client).
+            $_SESSION['active_tenant'] = (string)Auth::homeTenantId();
+            $resolved = 'self';
         } else {
             $ok = DB::first("SELECT id, name FROM tenants WHERE id = :i", ['i' => $target]);
             if (!$ok) { http_response_code(404); echo json_encode(['error' => 'tenant_not_found']); return; }
