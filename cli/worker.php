@@ -112,6 +112,12 @@ try {
         catch (\Throwable $e) { Logger::warn('perf_recompute_failed', ['err' => $e->getMessage()]); }
     }
 
+    // ─── Hourly: detection QUALITY + alert-fatigue + layer (Task 1, minute 50) ───
+    if ($minute === 50 && !expired($deadline)) {
+        try { $stats['detections_scored'] = \Spectranox\Modules\Detection\Quality::recompute(); }
+        catch (\Throwable $e) { Logger::warn('detection_quality_failed', ['err' => $e->getMessage()]); }
+    }
+
     // ─── Daily 02:10 retention — in batches so we don't hit timeout ───
     if ($hour === 2 && $minute === 10 && !expired($deadline)) {
         $batch = 5000;

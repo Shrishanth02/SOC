@@ -45,7 +45,8 @@ switch ($action) {
         Auth::require('detection.read');
         // Tolerate installs without migration 0002 (perf_score/test_status).
         try {
-            $rows = DB::all("SELECT id, sigma_id, title, severity, status, category, mitre_tactics, mitre_techniques, hit_count, last_hit_at, fp_rate, perf_score, test_status, version, updated_at
+            $rows = DB::all("SELECT id, sigma_id, title, severity, status, category, mitre_tactics, mitre_techniques, hit_count, last_hit_at, fp_rate, perf_score, test_status,
+                                    detection_layer, quality_score, fatigue_score, alerts_30d, version, updated_at
                              FROM detections WHERE tenant_id IS NULL OR tenant_id=:t
                              ORDER BY status='production' DESC, hit_count DESC LIMIT 500", ['t' => $tid]);
         } catch (\Throwable $e) {
@@ -97,6 +98,29 @@ switch ($action) {
         $n = PerformanceScorer::recomputeAll($tid);
         Audit::log('detection.perf_recomputed', 'detection', null, 'success', ['rules' => $n]);
         echo json_encode(['ok' => true, 'recomputed' => $n]);
+        return;
+
+    case 'delete':
+        Auth::require('detection.write');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        if (!$id)     { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $isSuper = (Auth::user()['role'] ?? '') === 'super_admin';
+        // Tenant rules: scoped to the caller's tenant. GLOBAL/built-in rules
+        // (tenant_id NULL) may only be deleted by super_admin.
+        $target = DB::first("SELECT id, tenant_id, title FROM detections WHERE id = :i", ['i' => $id]);
+        if (!$target) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        $ownsIt = ($target['tenant_id'] === $tid) || ($target['tenant_id'] === null && $isSuper);
+        if (!$ownsIt) { http_response_code(403); echo json_encode(['error' => 'forbidden']); return; }
+        // Snapshot for the audit trail, then remove the rule + its child rows.
+        $snapshotVersion((string)$id, 'deleted');
+        foreach (['detection_tests', 'detection_simulations', 'detection_versions'] as $child) {
+            try { DB::run("DELETE FROM `$child` WHERE detection_id = :i", ['i' => $id]); } catch (\Throwable $e) {}
+        }
+        // Preserve historical alerts; just unlink the (now-deleted) rule.
+        try { DB::run("UPDATE alerts SET detection_id = NULL WHERE detection_id = :i", ['i' => $id]); } catch (\Throwable $e) {}
+        $n = DB::run("DELETE FROM detections WHERE id = :i", ['i' => $id])->rowCount();
+        Audit::log('detection.deleted', 'detection', (string)$id, 'success', ['title' => $target['title'], 'global' => $target['tenant_id'] === null]);
+        echo json_encode(['deleted' => $n > 0]);
         return;
 
     case 'tests':
