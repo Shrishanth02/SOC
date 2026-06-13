@@ -26,7 +26,18 @@ if (defined('SPECTRA_LOADED')) return;
 define('SPECTRA_LOADED', true);
 
 // ════════════════════════════════════════════════════════════════════════════
-//  CONFIG  — robust resolution (env → $_SERVER → $_ENV → file → fallback)
+//  ⇩⇩⇩  EDIT THESE TWO LINES PER CLIENT  ⇩⇩⇩
+//  No spectra_config.php needed when you include this file via the loader.
+//  Paste THIS client's own ingest API key (unique per client — never share keys
+//  between clients). Keep this file readable only by the web user (chmod 600).
+// ════════════════════════════════════════════════════════════════════════════
+const SPECTRA_HARDCODED_API_KEY = 'PASTE_THIS_CLIENT_INGEST_KEY_HERE';
+const SPECTRA_HARDCODED_SOC_URL = 'https://socastra.spectranox.com/api/v1/events';
+// ════════════════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════════════════
+//  CONFIG  — resolution order: env → $_SERVER → $_ENV → spectra_config.php →
+//  the hardcoded constants above (the loader path uses the hardcoded values).
 // ════════════════════════════════════════════════════════════════════════════
 $SPECTRA_FILECFG = is_file(__DIR__ . '/spectra_config.php') ? (include __DIR__ . '/spectra_config.php') : [];
 if (!is_array($SPECTRA_FILECFG)) $SPECTRA_FILECFG = [];
@@ -37,9 +48,9 @@ $spectra_cfg = function (string $k, $default = null) use ($SPECTRA_FILECFG) {
 };
 
 $SPECTRA = [
-    'soc_url'           => $spectra_cfg('SPECTRA_SOC_URL', 'https://socastra.spectranox.com/api/v1/events'),
-    // Last-resort fallback — prefer spectra_config.php so the secret isn't in this file.
-    'api_key'           => $spectra_cfg('SPECTRA_API_KEY', ''),
+    'soc_url'           => $spectra_cfg('SPECTRA_SOC_URL', SPECTRA_HARDCODED_SOC_URL),
+    // Loader deployments hardcode the key in the constant above; env/file override it.
+    'api_key'           => $spectra_cfg('SPECTRA_API_KEY', SPECTRA_HARDCODED_API_KEY),
     'mode'              => $spectra_cfg('SPECTRA_MODE', 'detect'),   // 'detect' while validating; 'block' for WAF
     'block_threshold'   => (int)$spectra_cfg('SPECTRA_BLOCK_THRESHOLD', 12),
     // DoS / rate thresholds (requests per 60s window per client network). Tunable.
