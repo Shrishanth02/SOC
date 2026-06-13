@@ -220,6 +220,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/ai/generate-rule',      'api/v1/ai.php?action=generate_rule');
 
     $r->get('/admin/audit',            'api/v1/admin.php?action=audit');
+    $r->post('/admin/switch-tenant',   'api/v1/admin.php?action=switch_tenant');
     $r->get('/admin/users',            'api/v1/admin.php?action=users');
     $r->post('/admin/users',           'api/v1/admin.php?action=create_user');
     $r->post('/admin/users/{id}/reset','api/v1/admin.php?action=reset_user');

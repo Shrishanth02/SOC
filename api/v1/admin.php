@@ -22,6 +22,29 @@ $csrfOk = !Auth::user() || Csrf::check($request->header('x-csrf-token'));
 
 switch ($action) {
 
+    case 'switch_tenant': {
+        // MSSP client viewer: super_admin selects which client's data to view.
+        // '' / 'self' clears back to the operator's own tenant.
+        if (!$isSuper) { http_response_code(403); echo json_encode(['error' => 'forbidden']); return; }
+        if (!$csrfOk)  { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $body = $request->json() ?: [];
+        $target = (string)($body['tenant'] ?? $_GET['tenant'] ?? '');
+        if (session_status() !== PHP_SESSION_ACTIVE) @session_start();
+        if ($target === '' || $target === 'self') {
+            unset($_SESSION['active_tenant']);
+            $resolved = '';
+        } else {
+            $ok = DB::first("SELECT id, name FROM tenants WHERE id = :i", ['i' => $target]);
+            if (!$ok) { http_response_code(404); echo json_encode(['error' => 'tenant_not_found']); return; }
+            $_SESSION['active_tenant'] = $ok['id'];
+            $resolved = $ok['id'];
+        }
+        @session_write_close();
+        Audit::log('admin.tenant_switched', 'tenant', $resolved ?: 'self', 'success', []);
+        echo json_encode(['ok' => true, 'active_tenant' => $resolved]);
+        return;
+    }
+
     case 'audit': {
         Auth::require('admin.audit.read');
         // Task 3 — time-range support: window=hours (0/empty = all), or explicit from/to.

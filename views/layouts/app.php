@@ -4,6 +4,14 @@ $user = Auth::user() ?? [];
 $tenantId = Tenant::current();
 $pageTitle = $pageTitle ?? 'Spectranox';
 $role = $user['role'] ?? '';
+// MSSP client viewer: super_admin can switch which client's data the global
+// views (dashboard, maps, etc.) show. Home tenant = operator ("self").
+$homeTid = $user['tenant_id'] ?? null;
+$clients = [];
+if ($role === 'super_admin') {
+    try { $clients = \Spectranox\Core\DB::all("SELECT id, name FROM tenants WHERE id <> :h ORDER BY created_at", ['h' => (string)$homeTid]); } catch (\Throwable $e) {}
+}
+$viewingClient = ($tenantId && $tenantId !== $homeTid) ? $tenantId : '';
 // Sections visible only to certain roles (everything else is visible to all signed-in users).
 $gated = [
   '/playbooks'  => ['responder','engineer','analyst_l3','tenant_admin','super_admin'],
@@ -136,6 +144,18 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
         <h1 class="text-sm text-slate-300 font-semibold"><?= htmlspecialchars($pageTitle) ?></h1>
       </div>
       <div class="flex items-center gap-4">
+        <?php if ($role === 'super_admin' && $clients): ?>
+        <label class="hidden md:inline-flex items-center gap-2 text-[11px] text-slate-400">
+          <span class="uppercase tracking-widest text-[9px] text-slate-500">Viewing</span>
+          <select onchange="spxSwitchTenant(this.value)"
+                  class="bg-slate-800 border <?= $viewingClient ? 'border-cyan-600/60 text-cyan-200' : 'border-slate-700 text-slate-300' ?> rounded-lg px-2 py-1 text-xs max-w-[180px]">
+            <option value="self" <?= $viewingClient===''?'selected':'' ?>>Operator (all-admin)</option>
+            <?php foreach ($clients as $c): ?>
+              <option value="<?= htmlspecialchars((string)$c['id'], ENT_QUOTES) ?>" <?= $viewingClient===$c['id']?'selected':'' ?>><?= htmlspecialchars((string)$c['name']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </label>
+        <?php endif; ?>
         <div class="flex flex-col items-end leading-none">
           <span id="clkTime" class="font-mono text-sm text-slate-200 tabular-nums">--:--:--</span>
           <span id="clkDate" class="text-[10px] text-slate-500 mt-0.5"></span>
@@ -189,6 +209,13 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
     location.assign('/');
   }
   window.spxBack = spxBack;
+  // MSSP client viewer — switch which client's data the views show, then reload.
+  window.spxSwitchTenant = async function(tenant){
+    try {
+      await fetch('/api/v1/admin/switch-tenant', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({ tenant }) });
+    } catch(e) {}
+    location.reload();
+  };
 </script>
 <script src="/public/assets/js/app.js"></script>
 </body>

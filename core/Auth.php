@@ -214,6 +214,12 @@ final class Auth
 
         self::$user = $u;
         Tenant::set($u['tenant_id']);
+        // MSSP context switch (Task: client viewer): a super_admin may view a
+        // specific client. The chosen tenant is stored in the session and
+        // overrides the operator's home tenant for all tenant-scoped views.
+        if (($u['role'] ?? '') === 'super_admin' && !empty($_SESSION['active_tenant'])) {
+            Tenant::set((string)$_SESSION['active_tenant']);
+        }
         return true;
     }
 
