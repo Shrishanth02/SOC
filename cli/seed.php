@@ -12,17 +12,26 @@ use Spectranox\Core\{DB, Crypto, Ulid, Sigma};
 
 echo "Seeding Spectranox...\n";
 
-// ---- Default tenant ----
+// ---- Seed-anchor tenant ----
+// Global content (detections, feeds, hunt packs) is tenant_id=NULL, but the seed
+// admin needs a home tenant. Only bootstrap a 'default' tenant on a truly fresh
+// install; if any tenant already exists, anchor the seed to it so a re-run never
+// resurrects a removed 'default'.
 $tenantId = DB::value("SELECT id FROM tenants WHERE slug='default'");
 if (!$tenantId) {
-    $tenantId = Ulid::generate();
-    DB::insert('tenants', [
-        'id'   => $tenantId,
-        'slug' => 'default',
-        'name' => 'Default Tenant',
-        'tier' => 'enterprise',
-    ]);
-    echo "  + tenant 'default' created ($tenantId)\n";
+    $tenantId = DB::value("SELECT id FROM tenants ORDER BY created_at LIMIT 1");
+    if ($tenantId) {
+        echo "  · using existing tenant as seed anchor ($tenantId) — 'default' not recreated\n";
+    } else {
+        $tenantId = Ulid::generate();
+        DB::insert('tenants', [
+            'id'   => $tenantId,
+            'slug' => 'default',
+            'name' => 'Default Tenant',
+            'tier' => 'enterprise',
+        ]);
+        echo "  + tenant 'default' created ($tenantId)\n";
+    }
 } else {
     echo "  · tenant 'default' exists ($tenantId)\n";
 }

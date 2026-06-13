@@ -1,7 +1,7 @@
 <?php
 /**
  * ╔══════════════════════════════════════════════════════════════════════════╗
- * ║                  Spectranox Web Sensor v3.2 — Enterprise                  ║
+ * ║                  Spectranox Web Sensor v3.3 — Enterprise                  ║
  * ╠══════════════════════════════════════════════════════════════════════════╣
  * ║  Drop-in WAF + telemetry agent for PHP web apps.                          ║
  * ║  Install via auto_prepend_file (.htaccess / php.ini / .user.ini):         ║
@@ -42,6 +42,9 @@ $SPECTRA = [
     'api_key'           => $spectra_cfg('SPECTRA_API_KEY', ''),
     'mode'              => $spectra_cfg('SPECTRA_MODE', 'detect'),   // 'detect' while validating; 'block' for WAF
     'block_threshold'   => (int)$spectra_cfg('SPECTRA_BLOCK_THRESHOLD', 12),
+    // DoS / rate thresholds (requests per 60s window per client network). Tunable.
+    'dos_per_min'       => (int)$spectra_cfg('SPECTRA_DOS_PER_MIN', 100),
+    'dos_severe'        => (int)$spectra_cfg('SPECTRA_DOS_SEVERE', 500),
     'timeout'           => 8,
     'debug'             => (string)$spectra_cfg('SPECTRA_DEBUG', '1') === '1',  // set 0 in production
     'blocklist_url'     => (string)$spectra_cfg('SPECTRA_BLOCKLIST_URL', ''),   // empty = disabled (endpoint optional)
@@ -263,6 +266,17 @@ function spectra_ip_in_cidr(string $ip, string $cidr): bool {
     return ($b1 & $m) === ($b2 & $m);
 }
 
+// Rate-limit key: collapse IPv6 to its /64 network so privacy-extension address
+// rotation (same device, changing low 64 bits every connection) can't evade the
+// per-IP rate / brute-force / BOLA counters. IPv4 is used whole.
+function spectra_rate_key(string $ip): string {
+    if (strpos($ip, ':') !== false) {
+        $bin = @inet_pton($ip);
+        if ($bin !== false && strlen($bin) === 16) return 'v6/' . bin2hex(substr($bin, 0, 8));
+    }
+    return $ip;
+}
+
 $body = '';
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
@@ -422,7 +436,7 @@ foreach ($RULES as $rid => [$re, $w, $tech, $cat]) {
 //  STATEFUL DETECTORS  —  rate / brute force / credential stuffing
 // ════════════════════════════════════════════════════════════════════════════
 $now = time();
-$ipKey = hash('sha256', $clientIp);
+$ipKey = hash('sha256', spectra_rate_key($clientIp));
 
 // Global request rate per IP
 $bucket = $SPECTRA['state_dir'] . "/r_$ipKey.dat";
@@ -431,8 +445,8 @@ $state = is_array($state) ? $state : ['c' => 0, 'w' => $now];
 if ($now - (int)$state['w'] > 60) $state = ['c' => 0, 'w' => $now];
 $state['c']++;
 @file_put_contents($bucket, json_encode($state), LOCK_EX);
-if ($state['c'] > 120) { $findings['abuse.dos'] = [7, 'T1498', 'rate', 'dos']; $score += 7; }
-if ($state['c'] > 600) { $findings['abuse.dos_severe'] = [10, 'T1498', 'rate', 'dos']; $score += 10; }
+if ($state['c'] > $SPECTRA['dos_per_min']) { $findings['abuse.dos'] = [7, 'T1498', 'rate', 'dos']; $score += 7; }
+if ($state['c'] > $SPECTRA['dos_severe'])  { $findings['abuse.dos_severe'] = [10, 'T1498', 'rate', 'dos']; $score += 10; }
 
 // Login endpoints: brute force + credential stuffing
 $isAuthPath = (bool)preg_match('~/(login|signin|sign-in|wp-login|admin|auth|oauth/token|api/login|api/auth|sessions|account/sign)~i', $reqPath);
@@ -587,7 +601,7 @@ function spectra_post(string $url, string $apiKey, array $event, int $timeout, s
             'X-API-Key: ' . $apiKey,
             'X-Spectra-Timestamp: ' . $ts,
             'X-Spectra-Signature: sha256=' . $sig,
-            'X-Spectra-Sensor: web/3.2',
+            'X-Spectra-Sensor: web/3.3',
         ],
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => $timeout,
