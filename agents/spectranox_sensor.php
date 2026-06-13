@@ -1,36 +1,22 @@
 <?php
 /**
  * ╔══════════════════════════════════════════════════════════════════════════╗
- * ║                  Spectranox Web Sensor v3 — Enterprise                   ║
+ * ║                  Spectranox Web Sensor v3.1 — Enterprise                  ║
  * ╠══════════════════════════════════════════════════════════════════════════╣
  * ║  Drop-in WAF + telemetry agent for PHP web apps.                          ║
- * ║                                                                          ║
- * ║  Install via auto_prepend_file in .htaccess / php.ini / .user.ini:        ║
+ * ║  Install via auto_prepend_file (.htaccess / php.ini / .user.ini):         ║
  * ║    php_value auto_prepend_file "/path/to/spectranox_sensor.php"           ║
  * ║                                                                          ║
- * ║  Env vars:                                                               ║
- * ║    SPECTRA_SOC_URL          https://your-soc/api/v1/events                ║
- * ║    SPECTRA_API_KEY          <prefix>.<secret>                             ║
- * ║    SPECTRA_MODE             detect | block                                ║
- * ║    SPECTRA_BLOCK_THRESHOLD  default 12                                    ║
- * ║    SPECTRA_TRUSTED_PROXIES  CSV of proxy IPs/CIDRs we trust for XFF       ║
- * ║    SPECTRA_DISABLE_PATHS    CSV of URL prefixes to ignore                 ║
+ * ║  Credentials resolve from (first non-empty wins):                         ║
+ * ║    getenv() -> $_SERVER (.htaccess SetEnv) -> $_ENV ->                     ║
+ * ║    spectra_config.php (co-located) -> hardcoded fallback below.            ║
+ * ║  On shared hosting shell env vars usually DON'T reach web PHP, so put the  ║
+ * ║  key in spectra_config.php (and deny it via .htaccess) OR hardcode it.    ║
  * ║                                                                          ║
- * ║  Detects 60+ attack categories across 15 families:                        ║
- * ║    Injection (SQL/NoSQL/LDAP/XPath/cmd/code/template/header/SMTP)         ║
- * ║    XSS (reflected, stored, DOM, polyglot)                                 ║
- * ║    Path attacks (traversal, LFI/RFI, null byte, archive slip)             ║
- * ║    File upload abuse (double ext, polyglot, .htaccess, php in image)      ║
- * ║    XXE, SSTI, deserialization (Java/PHP/Python/.NET)                      ║
- * ║    Auth attacks (brute force, credential stuffing, JWT)                   ║
- * ║    Reconnaissance (scanner UAs, path probes, sensitive files)             ║
- * ║    CVE signatures (Log4Shell, Spring4Shell, ProxyShell, Confluence,       ║
- * ║                    Shellshock, ASP.NET ViewState, GitLab CVEs)            ║
- * ║    Bot/automation (missing headers, inconsistent UAs)                     ║
- * ║    DoS, parameter pollution, open redirect, host header injection         ║
- * ║                                                                          ║
- * ║  Every event is MITRE ATT&CK mapped, HMAC-signed, replay-protected.       ║
- * ║  Failsafe — never bricks the host site.                                   ║
+ * ║  Env / config keys:                                                       ║
+ * ║    SPECTRA_SOC_URL   SPECTRA_API_KEY   SPECTRA_MODE (detect|block)         ║
+ * ║    SPECTRA_BLOCK_THRESHOLD   SPECTRA_TRUSTED_PROXIES   SPECTRA_DISABLE_PATHS║
+ * ║    SPECTRA_DEBUG (1=write spectra_debug.log)   SPECTRA_BLOCKLIST_URL        ║
  * ╚══════════════════════════════════════════════════════════════════════════╝
  */
 
@@ -40,13 +26,8 @@ if (defined('SPECTRA_LOADED')) return;
 define('SPECTRA_LOADED', true);
 
 // ════════════════════════════════════════════════════════════════════════════
-//  CONFIG
+//  CONFIG  — robust resolution (env → $_SERVER → $_ENV → file → fallback)
 // ════════════════════════════════════════════════════════════════════════════
-// Config resolution. Shared hosting (LiteSpeed/Apache) often does NOT pass shell
-// env vars into the web PHP process, so getenv() returns empty even when the
-// shell has them. Resolve from, in order: getenv() -> $_SERVER (.htaccess SetEnv)
-// -> $_ENV -> a co-located spectra_config.php (most reliable). Define the key in
-// that file on shared hosting; keep it un-served via .htaccess.
 $SPECTRA_FILECFG = is_file(__DIR__ . '/spectra_config.php') ? (include __DIR__ . '/spectra_config.php') : [];
 if (!is_array($SPECTRA_FILECFG)) $SPECTRA_FILECFG = [];
 $spectra_cfg = function (string $k, $default = null) use ($SPECTRA_FILECFG) {
@@ -57,10 +38,14 @@ $spectra_cfg = function (string $k, $default = null) use ($SPECTRA_FILECFG) {
 
 $SPECTRA = [
     'soc_url'           => $spectra_cfg('SPECTRA_SOC_URL', 'https://socastra.spectranox.com/api/v1/events'),
+    // Last-resort fallback — prefer spectra_config.php so the secret isn't in this file.
     'api_key'           => $spectra_cfg('SPECTRA_API_KEY', ''),
-    'mode'              => $spectra_cfg('SPECTRA_MODE', 'block'),
+    'mode'              => $spectra_cfg('SPECTRA_MODE', 'detect'),   // 'detect' while validating; 'block' for WAF
     'block_threshold'   => (int)$spectra_cfg('SPECTRA_BLOCK_THRESHOLD', 12),
     'timeout'           => 8,
+    'debug'             => (string)$spectra_cfg('SPECTRA_DEBUG', '1') === '1',  // set 0 in production
+    'blocklist_url'     => (string)$spectra_cfg('SPECTRA_BLOCKLIST_URL', ''),   // empty = disabled (endpoint optional)
+    'block_ttl'         => (int)$spectra_cfg('SPECTRA_BLOCK_TTL', 60),
     'trusted_proxies'   => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_TRUSTED_PROXIES', ''))))),
     'disable_paths'     => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_DISABLE_PATHS', ''))))),
     'queue_file'        => sys_get_temp_dir() . '/spectra_queue.log',
@@ -69,7 +54,14 @@ $SPECTRA = [
     'static_extensions' => ['css','js','png','jpg','jpeg','gif','svg','webp','woff','woff2','ttf','eot','ico','map','mp4','webm','pdf'],
 ];
 
-if (!$SPECTRA['api_key']) return;
+// Unified debug logger — writes one line per stage so the whole pipeline is observable.
+function spectra_dbg(bool $on, string $msg): void {
+    if (!$on) return;
+    @file_put_contents(__DIR__ . '/spectra_debug.log', date('c') . ' ' . $msg . "\n", FILE_APPEND | LOCK_EX);
+}
+spectra_dbg($SPECTRA['debug'], 'LOADED uri=' . ($_SERVER['REQUEST_URI'] ?? '') . ' key=' . ($SPECTRA['api_key'] ? 'set(len=' . strlen((string)$SPECTRA['api_key']) . ')' : 'MISSING'));
+
+if (!$SPECTRA['api_key']) { spectra_dbg($SPECTRA['debug'], 'EARLY-RETURN: api_key missing (line ~60)'); return; }
 $reqUri = (string)($_SERVER['REQUEST_URI'] ?? '/');
 $reqPath = parse_url($reqUri, PHP_URL_PATH) ?: '/';
 if (strpos($reqPath, basename(__FILE__)) !== false) return;
@@ -173,7 +165,7 @@ $RULES = [
 
   // ────── HEADER INJECTION ──────
   'header.crlf'       => ['~%0d%0a|\r\n|%0a%0d~i',                                                8,  'T1190', 'header'],
-  'header.host_inj'   => ['~\b(host|x-forwarded-host)\s*:.*[^\w.\-:]~i',                          6,  'T1190', 'header'],
+  'header.host_inj'   => ['~^(host|x-forwarded-host)\s*:.*?[\r\n]+\s*\w+\s*:~im',                 6,  'T1190', 'header'],
 
   // ────── OPEN REDIRECT ──────
   'redirect.open'     => ['~(\?|&)(redirect|url|next|return|returnto|continue|dest|destination|target|goto|forward|rurl|view|callback|out)=(https?:|//)~i', 5, 'T1204', 'redirect'],
@@ -268,6 +260,29 @@ if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)) {
 }
 
 $clientIp = spectra_client_ip($SPECTRA['trusted_proxies']);
+
+// ── Optional SOC blocklist enforcement (only if SPECTRA_BLOCKLIST_URL configured) ──
+if ($SPECTRA['blocklist_url'] !== '' && $clientIp !== '' && function_exists('curl_init')) {
+    $blFile = $SPECTRA['state_dir'] . '/blocklist.json';
+    $fresh  = is_file($blFile) && (time() - (int)@filemtime($blFile) < $SPECTRA['block_ttl']);
+    if (!$fresh) {
+        $ch = curl_init($SPECTRA['blocklist_url']);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 3, CURLOPT_CONNECTTIMEOUT => 2,
+            CURLOPT_HTTPHEADER => ['X-API-Key: ' . $SPECTRA['api_key']]]);  // matches SOC API-key auth
+        $resp = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+        if ($resp !== false && $code === 200) @file_put_contents($blFile, $resp, LOCK_EX);
+        elseif (is_file($blFile))            @touch($blFile);
+        else                                 @file_put_contents($blFile, '{"blocked":[]}', LOCK_EX);
+    }
+    $bl = is_file($blFile) ? (json_decode((string) @file_get_contents($blFile), true) ?: []) : [];
+    if (!empty($bl['blocked']) && is_array($bl['blocked']) && in_array($clientIp, $bl['blocked'], true)) {
+        http_response_code(403);
+        header('X-Spectra-Blocked: ip');
+        echo "Request blocked by Spectranox SOC.\n";
+        exit;
+    }
+}
+
 $headers  = spectra_headers();
 $ua       = (string)($headers['User-Agent'] ?? $headers['user-agent'] ?? '');
 $ct       = strtolower((string)($headers['Content-Type'] ?? $headers['content-type'] ?? ''));
@@ -297,9 +312,9 @@ if (str_contains($ct, 'application/json') && $body !== '') {
 $findings = [];   // [ rule_id => [score, tech] ]
 $score    = 0;
 
-$urlHay     = rawurldecode($reqUri) . ' ' . $reqUri;
+$urlHay     = str_replace('+', ' ', rawurldecode($reqUri)) . ' ' . $reqUri;
 $paramHay   = http_build_query($_GET) . ' ' . http_build_query($_POST);
-$paramHay   = rawurldecode($paramHay) . ' ' . $paramHay;
+$paramHay   = str_replace('+', ' ', rawurldecode($paramHay)) . ' ' . $paramHay;
 $cookieHay  = http_build_query($_COOKIE);
 $headerHay  = '';
 foreach ($headers as $k => $v) {
@@ -354,9 +369,6 @@ $state['c']++;
 if ($state['c'] > 120) { $findings['abuse.dos'] = [7, 'T1498', 'rate', 'dos']; $score += 7; }
 if ($state['c'] > 600) { $findings['abuse.dos_severe'] = [10, 'T1498', 'rate', 'dos']; $score += 10; }
 
-// Slow-loris hint — many open connections from same IP with low byte counts
-// (deferred — needs server-level visibility)
-
 // Login endpoints: brute force + credential stuffing
 $isAuthPath = (bool)preg_match('~/(login|signin|sign-in|wp-login|admin|auth|oauth/token|api/login|api/auth|sessions|account/sign)~i', $reqPath);
 if ($isAuthPath && in_array($method, ['POST', 'PUT'], true)) {
@@ -399,11 +411,12 @@ if ($missingHeaders >= 2 && !empty($ua) && !preg_match('~Mozilla|Chrome|Safari|F
 //  NO FINDINGS?  Emit a low-volume heartbeat for visibility (1-in-200)
 // ════════════════════════════════════════════════════════════════════════════
 if (!$findings) {
+    spectra_dbg($SPECTRA['debug'], 'NO-FINDINGS (benign) — heartbeat-sampled (1/200), usually returns');
     if (mt_rand(1, 200) !== 1) return;
-    // emit a benign sample so the SOC can baseline traffic
     $sev = 'INFO';
 } else {
     $sev = $score >= 18 ? 'CRITICAL' : ($score >= 10 ? 'HIGH' : ($score >= 5 ? 'MEDIUM' : 'LOW'));
+    spectra_dbg($SPECTRA['debug'], 'FINDINGS=' . implode(',', array_keys($findings)) . ' score=' . $score . ' sev=' . $sev);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -446,39 +459,30 @@ $ev = [
 
 function spectra_tactic_for(string $tech): ?string {
     static $map = [
-        'T1190' => 'Initial Access',
-        'T1059' => 'Execution',
-        'T1059.001' => 'Execution',
-        'T1059.003' => 'Execution',
-        'T1059.004' => 'Execution',
-        'T1059.007' => 'Execution',
-        'T1083' => 'Discovery',
-        'T1110' => 'Credential Access',
-        'T1110.001' => 'Credential Access',
-        'T1110.003' => 'Credential Access',
-        'T1110.004' => 'Credential Access',
-        'T1078' => 'Initial Access',
-        'T1498' => 'Impact',
-        'T1505.003' => 'Persistence',
-        'T1552' => 'Credential Access',
-        'T1595' => 'Reconnaissance',
-        'T1204' => 'Initial Access',
+        'T1190' => 'Initial Access', 'T1059' => 'Execution', 'T1059.001' => 'Execution',
+        'T1059.003' => 'Execution', 'T1059.004' => 'Execution', 'T1059.007' => 'Execution',
+        'T1083' => 'Discovery', 'T1110' => 'Credential Access', 'T1110.001' => 'Credential Access',
+        'T1110.003' => 'Credential Access', 'T1110.004' => 'Credential Access', 'T1078' => 'Initial Access',
+        'T1498' => 'Impact', 'T1505.003' => 'Persistence', 'T1552' => 'Credential Access',
+        'T1595' => 'Reconnaissance', 'T1204' => 'Initial Access',
     ];
     return $map[$tech] ?? null;
 }
 
 // ════════════════════════════════════════════════════════════════════════════
-//  SHIP  —  HMAC-signed POST, local queue fallback
+//  SHIP  —  signed POST (X-API-Key auth), local queue fallback
 // ════════════════════════════════════════════════════════════════════════════
-function spectra_post(string $url, string $apiKey, array $event, int $timeout, string $queueFile, int $maxQueue): bool {
+function spectra_post(string $url, string $apiKey, array $event, int $timeout, string $queueFile, int $maxQueue, bool $debug): bool {
     $body = json_encode($event, JSON_UNESCAPED_SLASHES);
     if ($body === false) return false;
-    // HMAC signature using the SECRET portion of the API key
+
+    // HMAC over the SECRET portion (extra integrity header; SOC auth is the X-API-Key).
     $secret = str_contains($apiKey, '.') ? substr($apiKey, strpos($apiKey, '.') + 1) : $apiKey;
     $ts     = (string)time();
     $sig    = hash_hmac('sha256', $ts . "\n" . $body, $secret);
 
     if (!function_exists('curl_init')) {
+        spectra_dbg($debug, 'SHIP: curl_init unavailable -> queue');
         return spectra_queue($queueFile, $event, $maxQueue);
     }
     $ch = curl_init($url);
@@ -492,7 +496,7 @@ function spectra_post(string $url, string $apiKey, array $event, int $timeout, s
             'X-API-Key: ' . $apiKey,
             'X-Spectra-Timestamp: ' . $ts,
             'X-Spectra-Signature: sha256=' . $sig,
-            'X-Spectra-Sensor: web/3.0',
+            'X-Spectra-Sensor: web/3.1',
         ],
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => $timeout,
@@ -501,15 +505,19 @@ function spectra_post(string $url, string $apiKey, array $event, int $timeout, s
     ]);
     $resp = curl_exec($ch);
     $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $errno = curl_errno($ch); $err = curl_error($ch);
     curl_close($ch);
+
+    spectra_dbg($debug, 'SHIP code=' . $code . ' errno=' . $errno . ' err=' . ($err ?: '-') . ' resp=' . substr((string)$resp, 0, 200));
+
     if ($resp === false || $code >= 400) {
+        spectra_dbg($debug, 'SHIP failed -> queue');
         return spectra_queue($queueFile, $event, $maxQueue);
     }
     return true;
 }
 
 function spectra_queue(string $file, array $event, int $maxBytes): bool {
-    // Bounded queue — rotate when too big
     clearstatcache(true, $file);
     if (is_file($file) && filesize($file) > $maxBytes) {
         @rename($file, $file . '.old');
@@ -523,7 +531,8 @@ spectra_post(
     $ev,
     $SPECTRA['timeout'],
     $SPECTRA['queue_file'],
-    $SPECTRA['queue_max_bytes']
+    $SPECTRA['queue_max_bytes'],
+    $SPECTRA['debug']
 );
 
 // ════════════════════════════════════════════════════════════════════════════
