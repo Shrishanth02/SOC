@@ -25,6 +25,9 @@ if (($user['role'] ?? '') !== 'super_admin') {
 }
 
 try {
+    // The operator's own (platform) tenant is infrastructure, not a managed
+    // client — exclude it from the fleet so it isn't listed as a client.
+    $homeTid = (string)($user['tenant_id'] ?? '');
     // One pass over tenants with correlated aggregates. Small tenant counts → fine.
     $rows = DB::all(
         "SELECT
@@ -37,8 +40,9 @@ try {
             (SELECT COUNT(*) FROM assets s WHERE s.tenant_id=t.id) AS assets_total,
             (SELECT COUNT(*) FROM assets s WHERE s.tenant_id=t.id AND s.agent_status='online') AS assets_online
          FROM tenants t
-         WHERE t.status = 'active'
-         ORDER BY critical DESC, open_alerts DESC, events_24h DESC"
+         WHERE t.status = 'active' AND t.id <> :home
+         ORDER BY critical DESC, open_alerts DESC, events_24h DESC",
+        ['home' => $homeTid]
     );
 
     $clients = [];
