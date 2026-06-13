@@ -85,7 +85,15 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 18 — Performance & Scale (app-side)** — migration 0019 hot-path composite indexes
   (EXPLAIN-confirmed) + uniform batched retention across all growth tables incl. login_history.
   `Task18PerfTest` (2). Suite 151/0/603.
-- ▶ **Remaining: Task 19 — Final enterprise review + 3 reports.**
+- ✅ **Task 19 — Final Enterprise Review** — full validation (151/0/603) + 3 reports
+  (`FINAL_TRANSFORMATION_REPORT`, `SECURITY_COVERAGE_REPORT`, `ENTERPRISE_READINESS_REPORT`).
+
+### 🏁 Enterprise SOC/XDR Upgrade — ALL 19 TASKS COMPLETE (2026-06-13)
+Delivered audit-first, extend-in-place, additive, off the ingestion hot path; no parallel engines.
+Final suite 151/0/603. Outstanding (owner/infra, not code): schedule the 1-min worker cron;
+provision OpenSearch/Kafka for horizontal scale; rotate `.env` secrets + the sensor API key and
+purge `.env` from git history before any public push; the spawned `alerts.acknowledged_at/by`
+schema-drift follow-up.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
