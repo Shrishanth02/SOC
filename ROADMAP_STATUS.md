@@ -281,7 +281,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | ✅ COMPLETE (v3.2) |
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | ✅ COMPLETE |
 | 6 | Correlation 3.0 (9-stage attack-stories) | ✅ COMPLETE |
-| 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | 🟡 providers exist |
+| 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | ✅ COMPLETE |
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | 🟡 agent exists |
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | 🔴 |
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
@@ -364,3 +364,13 @@ template, emitted as a "Multi-Stage Attack Chain" graded by max member severity;
 — migration 0012 adds `alerts.correlation_id`, and `upsertChain` stamps every member alert so the correlated
 story shows directly on the alert (was pull-only). 5 new unit tests (`Task6CorrelationTest`); live `detect()`
 verified error-free; suite 100/0/419. Off the ingestion hot path, additive migration, backward-compatible.
+
+### ✅ Task 7 — Threat Intelligence Platform — COMPLETE (2026-06-13)
+Audit-first: the TI stack is already broad — providers AbuseIPDB/VirusTotal/GreyNoise/CIRCL/OTX/MISP/
+OpenCTI/STIX/TAXII, `Enrichment` (cached), `IocScoring` (decay + composite), `Aging` worker, generic
+plain/csv/json fetchers, SSRF-guarded fetch, worker-only, local `IOC\Matcher` on the hot path. The real gap
+was **no feeds were configured** (latent infra). Closed: seeded 4 free no-auth **global** feeds (abuse.ch
+Feodo C2, abuse.ch URLhaus, blocklist.de, **CISA KEV**) in `cli/seed.php`; added CISA KEV ingestion —
+migration 0013 (`cve` IOC kind + `kev` feed format) and `FeedRunner::parseKev()` (CVE IOCs, conf 90,
+ransomware→CRITICAL). Live run imported **34,689 real IOCs** (incl. 1,619 KEV CVEs), now matched locally
+against events. 2 new unit tests; suite 102/0/428. Additive migration, off the ingestion hot path.

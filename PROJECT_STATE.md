@@ -42,7 +42,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   Added: generic multi-stage progression detection (`KillChain::progressionStages`) for novel
   ≥3-stage chains + alert→story back-link (`alerts.correlation_id`, migration 0012, stamped by
   `upsertChain`). `Task6CorrelationTest` (5). Suite 100/0/419.
-- ▶ **Next: Task 7 — Threat Intelligence Platform** (OTX/Spamhaus/ET/KEV/MISP feeds, enrichment).
+- ✅ **Task 7 — Threat Intelligence Platform** — provider/enrichment/scoring/aging stack
+  verified present; real gap (no feeds configured) closed by seeding 4 free global feeds
+  (abuse.ch Feodo/URLhaus, blocklist.de, CISA KEV) + CISA KEV ingestion (migration 0013
+  `cve` kind/`kev` format, `FeedRunner::parseKev`). Live run imported 34,689 IOCs (1,619 KEV
+  CVEs). `Task7IntelTest` +2. Suite 102/0/428.
+- ▶ **Next: Task 8 — Endpoint Security** (LOLBin/Mimikatz/ransomware detection packs).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

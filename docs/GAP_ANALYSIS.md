@@ -52,8 +52,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **NEW — alert→story back-link:** migration `0012` adds `alerts.correlation_id` (+ index); `KillChain::upsertChain` stamps every member alert with its chain id, so an analyst sees the correlated attack story directly on the alert (was pull-only via `attack_chains.alert_ids`). 5 new unit tests (`Task6CorrelationTest`). Live `detect()` verified error-free; suite 100/0/419.
 - _(Spawned follow-up: `alerts.acknowledged_at`/`acknowledged_by` schema drift — pre-existing, tracked separately.)_
 
-### Task 7 — Threat Intel Platform → 🟡 (providers exist, add feeds)
-- ✅ AbuseIPDB, VirusTotal, GreyNoise, CIRCL, `Enrichment`, `FeedRunner`, `iocs`. 🔴 **OTX, Spamhaus, Emerging Threats, CISA KEV, MISP, STIX/TAXII**, attribution, reputation scoring store.
+### Task 7 — Threat Intel Platform → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** providers AbuseIPDB, VirusTotal, GreyNoise, CIRCL, **OTX**, **MISP** (API + JSON export), **STIX/TAXII** (`Stix`/`Taxii`), OpenCTI; `Enrichment` (provider-routed, 6h-cached); `IocScoring` (exponential confidence decay + composite score); `Aging` worker (retires stale IOCs); generic `plain`/`csv`/`json` fetchers; `iocs` store with `score`/`reputation`/`aged`; SSRF-guarded fetch; worker-only (off hot path); local `IOC\Matcher` on the hot path.
+- ✅ **NEW — active feed coverage:** the infra was latent (no feeds configured). Seeded 4 free, no-auth **global** feeds in `cli/seed.php` (worker-pulled): abuse.ch Feodo Tracker C2 IPs, abuse.ch URLhaus malicious URLs, blocklist.de attacker IPs, and the **CISA KEV catalog**. Live run imported **34,689 real IOCs** (incl. 1,619 KEV CVEs) — now matched locally against ingested events.
+- ✅ **NEW — CISA KEV ingestion:** migration `0013` adds a `cve` IOC kind + `kev` feed format; `FeedRunner::parseKev()` parses the KEV JSON into CVE IOCs (confidence 90; ransomware-linked → CRITICAL). 2 new unit tests; verified against the live CISA catalog (1,619 CVEs).
+- 🟡 Spamhaus DROP / Emerging Threats deferred — they publish CIDR ranges, which the value-based IOC matcher doesn't model (would need CIDR-IOC support); abuse.ch + blocklist.de cover the same IP-reputation need with parseable formats.
 
 ### Task 8 — Endpoint Security → 🟡 (agent exists, expand detections)
 - ✅ `EDR` module, `agents/endpoint/` (Python), command queue, isolate. 🔴 **LOLBin, Mimikatz, ransomware, process-chain, persistence detections** as rules; Windows/Linux telemetry parsers.

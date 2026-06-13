@@ -70,6 +70,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   **alert→story back-link** (migration 0012 adds `alerts.correlation_id`; `upsertChain` stamps member alerts
   so the correlated story shows on the alert). 5 new unit tests (`Task6CorrelationTest`); live `detect()`
   error-free; suite **100/0/419**. Additive migration, off the ingestion hot path, backward-compatible.
+- **Task 7 (Threat Intelligence Platform) — COMPLETE:** audit confirmed the provider/enrichment/scoring/aging
+  stack already exists (AbuseIPDB/VirusTotal/GreyNoise/CIRCL/OTX/MISP/OpenCTI/STIX/TAXII, generic plain/csv/json
+  fetchers, SSRF-guarded, worker-only). Real gap = no feeds configured. Seeded 4 free no-auth **global** feeds
+  in `cli/seed.php` (abuse.ch Feodo C2, abuse.ch URLhaus, blocklist.de, CISA KEV). Added CISA KEV ingestion:
+  migration 0013 (`cve` IOC kind + `kev` feed format) + `FeedRunner::parseKev()` (CVE IOCs, confidence 90,
+  ransomware-linked → CRITICAL). Live run imported **34,689 real IOCs** (incl. 1,619 KEV CVEs), now matched
+  locally against ingested events. 2 new unit tests; suite **102/0/428**. Additive migration, off the hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

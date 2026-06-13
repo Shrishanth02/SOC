@@ -53,6 +53,7 @@ final class FeedRunner
             'json'   => self::parseJson($body),
             'stix2'  => Stix::extractIocs(json_decode($body, true) ?: []),
             'misp'   => self::parseMisp($body),
+            'kev'    => self::parseKev($body),
             default  => [],
         };
         return self::importIocs($feed, $iocs);
@@ -160,6 +161,32 @@ final class FeedRunner
                 default => null,
             };
             if ($kind && !empty($attr['value'])) $iocs[] = ['kind' => $kind, 'value' => $attr['value'], 'confidence' => 75];
+        }
+        return $iocs;
+    }
+
+    /**
+     * Parse the CISA Known Exploited Vulnerabilities (KEV) catalog JSON
+     * ({vulnerabilities:[{cveID, knownRansomwareCampaignUse, ...}]}) into CVE
+     * IOCs. These are confirmed exploited-in-the-wild, so confidence is high and
+     * ransomware-linked entries are graded CRITICAL. Pure / testable.
+     */
+    public static function parseKev(string $body): array
+    {
+        $j = json_decode($body, true);
+        if (!is_array($j) || empty($j['vulnerabilities']) || !is_array($j['vulnerabilities'])) return [];
+        $iocs = [];
+        foreach ($j['vulnerabilities'] as $v) {
+            if (!is_array($v)) continue;
+            $cve = strtoupper(trim((string)($v['cveID'] ?? '')));
+            if (!preg_match('/^CVE-\d{4}-\d{4,}$/', $cve)) continue;
+            $ransom = strcasecmp((string)($v['knownRansomwareCampaignUse'] ?? ''), 'known') === 0;
+            $iocs[] = [
+                'kind'       => 'cve',
+                'value'      => $cve,
+                'confidence' => 90,
+                'severity'   => $ransom ? 'CRITICAL' : 'HIGH',
+            ];
         }
         return $iocs;
     }

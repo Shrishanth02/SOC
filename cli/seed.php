@@ -162,6 +162,34 @@ if (is_dir($pbDir)) {
 }
 echo "  + loaded $pbLoaded built-in playbooks\n";
 
+// ---- Built-in global threat-intel feeds (free, no API key) ----
+// Pulled by the worker (FeedRunner::runDue, off the ingestion hot path) and
+// scored/aged by Intel\Aging. tenant_id NULL = visible to every tenant.
+$builtinFeeds = [
+    // [name, provider, url, format, refresh_minutes]
+    ['abuse.ch Feodo Tracker C2',  'abuse.ch',     'https://feodotracker.abuse.ch/downloads/ipblocklist.txt',                         'plain', 120],
+    ['abuse.ch URLhaus (online)',  'abuse.ch',     'https://urlhaus.abuse.ch/downloads/text_online/',                                 'plain', 120],
+    ['blocklist.de attackers',     'blocklist.de', 'https://lists.blocklist.de/lists/all.txt',                                        'plain', 360],
+    ['CISA KEV Catalog',           'cisa',         'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json', 'kev', 1440],
+];
+$feedSeeded = 0;
+foreach ($builtinFeeds as [$fname, $fprovider, $furl, $fformat, $frefresh]) {
+    $exists = DB::value("SELECT id FROM intel_feeds WHERE tenant_id IS NULL AND name = :n", ['n' => $fname]);
+    if ($exists) continue;
+    DB::insert('intel_feeds', [
+        'id'              => Ulid::generate(),
+        'tenant_id'       => null,
+        'name'            => $fname,
+        'provider'        => $fprovider,
+        'url'             => $furl,
+        'format'          => $fformat,
+        'enabled'         => 1,
+        'refresh_minutes' => $frefresh,
+    ]);
+    $feedSeeded++;
+}
+echo "  + seeded $feedSeeded built-in threat-intel feeds\n";
+
 // ---- Notification channel from .env ----
 if (env('SLACK_WEBHOOK', '')) {
     $exists = DB::value("SELECT id FROM notification_channels WHERE tenant_id=:t AND type='slack'", ['t' => $tenantId]);

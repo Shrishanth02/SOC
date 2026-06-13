@@ -7,9 +7,31 @@
  */
 declare(strict_types=1);
 
-use Spectranox\Modules\Intel\{Stix, IocScoring, Enrichment};
+use Spectranox\Modules\Intel\{Stix, IocScoring, Enrichment, FeedRunner};
 
 return [
+    'kev_catalog_parsing' => function (): void {
+        $body = json_encode(['vulnerabilities' => [
+            ['cveID' => 'CVE-2021-44228', 'vendorProject' => 'Apache', 'product' => 'Log4j',
+             'knownRansomwareCampaignUse' => 'Known'],
+            ['cveID' => 'CVE-2019-19781', 'vendorProject' => 'Citrix', 'product' => 'ADC',
+             'knownRansomwareCampaignUse' => 'Unknown'],
+            ['cveID' => 'not-a-cve'],            // skipped (invalid)
+            ['vendorProject' => 'no cve id'],    // skipped (missing)
+        ]]);
+        $iocs = FeedRunner::parseKev($body);
+        assertEquals(2, count($iocs), 'two valid CVEs parsed, invalid/missing skipped');
+        assertEquals('cve', $iocs[0]['kind'], 'KEV entries are cve IOCs');
+        assertEquals('CVE-2021-44228', $iocs[0]['value']);
+        assertEquals('CRITICAL', $iocs[0]['severity'], 'ransomware-linked KEV → CRITICAL');
+        assertEquals('HIGH', $iocs[1]['severity'], 'non-ransomware KEV → HIGH');
+        assertEquals(90, $iocs[0]['confidence'], 'KEV is exploited-in-the-wild → high confidence');
+    },
+    'kev_handles_empty_and_garbage' => function (): void {
+        assertEquals([], FeedRunner::parseKev('not json'), 'garbage → empty');
+        assertEquals([], FeedRunner::parseKev('{"vulnerabilities":[]}'), 'empty catalog → empty');
+        assertEquals([], FeedRunner::parseKev('{}'), 'missing key → empty');
+    },
     'stix_pattern_parsing' => function (): void {
         assertEquals([['ip', '1.2.3.4']], Stix::parsePattern("[ipv4-addr:value = '1.2.3.4']"), 'ipv4 pattern');
         assertEquals([['domain', 'evil.com']], Stix::parsePattern("[domain-name:value = 'evil.com']"), 'domain pattern');
