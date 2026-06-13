@@ -291,7 +291,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
 | 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | 🟡 dashboards exist |
-| 17 | MSSP Enhancements (tenant risk/usage/billing) | 🟡 MSSP exists |
+| 17 | MSSP Enhancements (tenant risk/usage/billing) | ✅ COMPLETE |
 | 18 | Performance & Scale | 🟡 queue/OpenSearch ready |
 | 19 | Final Enterprise Review + 3 reports | 🔴 |
 
@@ -434,3 +434,12 @@ recording issuer/subject/SANs/validity and classifying valid/expiring(≤30d)/ex
 The certificate SANs double as **passive subdomain discovery**. New API `GET /assets/certificates`,
 `POST /assets/scan-certs`. Pure parse/classify unit-tested; live fetch verified (Let's Encrypt, Google Trust
 Services). 4 new tests; suite 133/0/510. Off the ingestion hot path.
+
+### ✅ Task 17 — MSSP Enhancements — COMPLETE (2026-06-13)
+The MSSP stack (TenantManager branding/quotas/billing/usage + super_admin fleet console with per-tenant
+alert/asset/event rollup + context switch) already existed. Enriched the fleet view in place: each client now
+carries the unified top entity risk (Task 13 `composite_risk`), max asset exposure (ASM), a TLS-cert-expiring
+flag (Task 12), and quota/usage burn (today's events vs `max_events_day` → `usage_pct`/`over_quota`). Fleet
+risk/level is computed by the new pure `TenantManager::fleetRisk()` so a quiet tenant harboring a high-risk
+entity or exposed asset still surfaces; totals gain `over_quota`/`certs_expiring`. New pure helpers
+`usagePct`/`fleetRisk`. 4 new tests; live fleet query verified; suite 137/0/518. Operator-only, off the hot path.

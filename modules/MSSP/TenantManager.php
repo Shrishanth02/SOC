@@ -71,6 +71,28 @@ final class TenantManager
         ];
     }
 
+    /** Quota utilization percent (null when unlimited). Pure / testable. */
+    public static function usagePct(int $current, int $limit): ?float
+    {
+        if ($limit <= 0) return null;
+        return round(min(100.0, $current / $limit * 100), 1);
+    }
+
+    /**
+     * Fleet risk posture for one tenant: fuse open-alert pressure with the
+     * unified top entity risk (UEBA composite) and asset exposure so a quiet
+     * tenant that nonetheless harbours a high-risk entity or exposed asset still
+     * surfaces. Pure / testable.
+     * @return array{risk:int, level:string}
+     */
+    public static function fleetRisk(int $critical, int $high, int $open, float $entityRisk = 0.0, float $exposure = 0.0): array
+    {
+        $alertRisk = $critical * 20 + $high * 8 + $open * 2;
+        $risk = (int)min(100, max($alertRisk, (int)round($entityRisk * 0.8), (int)round($exposure * 0.6)));
+        $level = $risk >= 70 ? 'critical' : ($risk >= 30 ? 'elevated' : ($open > 0 || $risk > 0 ? 'guarded' : 'healthy'));
+        return ['risk' => $risk, 'level' => $level];
+    }
+
     /** Enforce a named resource quota for a tenant (events/users/assets). */
     public static function enforce(string $tenantId, string $resource): array
     {

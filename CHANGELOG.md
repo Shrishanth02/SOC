@@ -122,6 +122,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   (migration 0017), classifying valid/expiring(≤30d)/expired/self_signed/unreachable; the cert SANs double as
   passive subdomain discovery. New API `GET /assets/certificates`, `POST /assets/scan-certs`. 4 new unit tests
   + live fetch verified (Let's Encrypt, Google Trust Services); suite **133/0/510**. Off the ingestion hot path.
+- **Task 17 (MSSP Enhancements) — COMPLETE:** the MSSP stack already existed (TenantManager branding/quotas/
+  billing/usage + super_admin fleet console). Enriched the fleet view in place — each client now carries the
+  unified top entity risk (`composite_risk`), max asset exposure (ASM), a TLS-cert-expiring flag, and quota/
+  usage burn (today's events vs `max_events_day` → `usage_pct`/`over_quota`). Fleet risk/level now computed by
+  the new pure `TenantManager::fleetRisk()` so a quiet tenant with a high-risk entity or exposed asset still
+  surfaces; totals gain `over_quota`/`certs_expiring`. 4 new unit tests (`Task17MsspFleetTest`); live fleet
+  query verified; suite **137/0/518**. Operator-only, off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

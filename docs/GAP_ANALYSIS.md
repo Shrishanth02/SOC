@@ -99,8 +99,10 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 ### Task 16 — SOC Metrics & Exec Dashboards → 🟡 (dashboards exist)
 - ✅ Dashboard variants (exec/soc/threat/compliance/mssp). 🔴 **MTTD/MTTR/SLA, analyst+automation metrics, executive security score, board reporting**.
 
-### Task 17 — MSSP Enhancements → 🟡 (MSSP module + multi-tenant)
-- ✅ Tenants, per-tenant branding, fleet, client viewer (operator tenant hidden). 🔴 **Tenant risk scoring, usage/billing metrics, cross-tenant reporting**.
+### Task 17 — MSSP Enhancements → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** `MSSP\TenantManager` (branding/quotas/billing + `enforce`/`recordUsage` writing `tenant_usage`), `super_admin`-only fleet console (`/api/v1/fleet`) with per-tenant alert/asset/event rollup + tenant-context switch; operator/home tenant excluded from client lists.
+- ✅ **NEW — enriched fleet posture:** `fleet.php` now folds in the **unified entity risk** (Task 13 `ueba_entity_scores.composite_risk`), **max asset exposure** (ASM), **TLS-cert-expiring** flag (Task 12), and **quota/usage burn** (today's `tenant_usage.events` vs `tenants.quotas.max_events_day` → `usage_pct`/`over_quota`). Fleet risk/level is now computed by `TenantManager::fleetRisk()` so a *quiet* tenant that nonetheless harbors a high-risk entity or exposed asset still surfaces (previously only alert counts drove risk). Totals gain `over_quota` + `certs_expiring`. New pure helpers `usagePct()`/`fleetRisk()`.
+- 4 new unit tests (`Task17MsspFleetTest`); live fleet query verified (composite risk/exposure/usage resolve per tenant). Suite 137/0/518. Operator-only, off the ingestion hot path.
 
 ### Task 18 — Performance & Scale → 🟡 (queue/workers/OpenSearch ready)
 - ✅ `Queue` (db/redis/kafka), self-budgeted workers, OpenSearch fallback, multi-tenant isolation. 🔴 **Query/index optimization, ingestion batching, profiling**.

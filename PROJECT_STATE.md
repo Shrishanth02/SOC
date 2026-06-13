@@ -70,8 +70,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 12 — ASM 2.0** — `ASM\Certificates`: TLS cert inventory + expiry monitoring +
   SAN-based subdomain discovery (guarded TLS fetch, `asm_certificates` migration 0017, worker
   minute 47, `GET /assets/certificates`). `Task12AsmCertTest` (4). Suite 133/0/510.
-- ▶ **Next (per priority): Task 17 — MSSP Enhancements**, then Exec Dashboards (16);
-  then 11, 15, 18, 19.
+- ✅ **Task 17 — MSSP Enhancements** — enriched the super_admin fleet console with unified
+  entity risk (composite_risk), asset exposure, cert-expiring flag, and quota/usage burn;
+  new pure `TenantManager::fleetRisk()`/`usagePct()`. `Task17MsspFleetTest` (4). Suite 137/0/518.
+- ▶ **Next (per priority): Task 16 — Executive Dashboards**, then 11, 15, 18, 19.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
