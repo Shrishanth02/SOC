@@ -280,7 +280,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 3 | OWASP API Top 10 | ✅ COMPLETE |
 | 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | ✅ COMPLETE (v3.2) |
 | 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | ✅ COMPLETE |
-| 6 | Correlation 3.0 (9-stage attack-stories) | 🟡 engine exists |
+| 6 | Correlation 3.0 (9-stage attack-stories) | ✅ COMPLETE |
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | 🟡 providers exist |
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | 🟡 agent exists |
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | 🔴 |
@@ -353,3 +353,14 @@ each entity/feature bucket series through `TimeSeries` and persists adaptive mea
 columns pre-existed in 0004), and `Anomaly::score` prefers the drift-aware EWMA z over the static z to cut
 false positives on organic growth while still flagging spikes. 4 new unit tests (`Task5UebaEwmaTest`); live
 rebuild verified populating EWMA columns. Suite 95/0/411. Backward-compatible, off the ingestion hot path.
+
+### ✅ Task 6 — Correlation Engine 3.0 — COMPLETE (2026-06-13)
+Audit-first: the 3-tier correlation stack already exists (`Correlation` event-stage patterns, `KillChain`
+alert-level attack stories over a 14-tactic ATT&CK kill-chain ordering with narrative timeline,
+`EntityGraph`, `CampaignDetector`, `ThreatActorTracker`), all worker-scheduled off the hot path. Two
+in-place upgrades this task: **(1) generic multi-stage progression detection** — `KillChain::progressionStages()`
+(longest non-decreasing-by-phase run of distinct tactics) surfaces novel ≥3-stage chains that match no named
+template, emitted as a "Multi-Stage Attack Chain" graded by max member severity; **(2) alert→story back-link**
+— migration 0012 adds `alerts.correlation_id`, and `upsertChain` stamps every member alert so the correlated
+story shows directly on the alert (was pull-only). 5 new unit tests (`Task6CorrelationTest`); live `detect()`
+verified error-free; suite 100/0/419. Off the ingestion hot path, additive migration, backward-compatible.

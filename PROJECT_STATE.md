@@ -37,7 +37,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   adaptive EWMA baselines (`Baseline::rebuild` populates dormant `ueba_baselines.ewma_*`
   via `TimeSeries`; `Anomaly::score` prefers EWMA z to cut drift FPs). `Task5UebaEwmaTest` (4).
   No migration. Suite 95/0/411.
-- ▶ **Next: Task 6 — Correlation Engine 3.0** (9-stage attack-story correlation).
+- ✅ **Task 6 — Correlation Engine 3.0** — 3-tier stack verified present (Correlation/
+  KillChain/EntityGraph/CampaignDetector/ThreatActorTracker over 14-tactic ATT&CK ordering).
+  Added: generic multi-stage progression detection (`KillChain::progressionStages`) for novel
+  ≥3-stage chains + alert→story back-link (`alerts.correlation_id`, migration 0012, stamped by
+  `upsertChain`). `Task6CorrelationTest` (5). Suite 100/0/419.
+- ▶ **Next: Task 7 — Threat Intelligence Platform** (OTX/Spamhaus/ET/KEV/MISP feeds, enrichment).
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

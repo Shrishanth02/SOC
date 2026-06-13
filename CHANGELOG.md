@@ -61,6 +61,15 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   in 0004). `Anomaly::score` now prefers the drift-aware EWMA z over the static z, cutting false positives on
   organic growth while still flagging spikes (both z values returned). 4 new unit tests (`Task5UebaEwmaTest`);
   live rebuild verified populating EWMA columns; suite **95/0/411**. Off the ingestion hot path.
+- **Task 6 (Correlation Engine 3.0) — COMPLETE:** audit confirmed the 3-tier correlation stack already
+  exists (`Correlation` event-stage patterns, `KillChain` alert-level attack stories over a 14-tactic ATT&CK
+  kill-chain ordering with narrative timeline, `EntityGraph`, `CampaignDetector`, `ThreatActorTracker`),
+  worker-scheduled off the hot path. Two in-place upgrades: **generic multi-stage progression detection**
+  (`KillChain::progressionStages()` — longest non-decreasing-by-phase run of distinct tactics — emits a
+  "Multi-Stage Attack Chain" story for novel ≥3-stage chains that match no named template), and an
+  **alert→story back-link** (migration 0012 adds `alerts.correlation_id`; `upsertChain` stamps member alerts
+  so the correlated story shows on the alert). 5 new unit tests (`Task6CorrelationTest`); live `detect()`
+  error-free; suite **100/0/419**. Additive migration, off the ingestion hot path, backward-compatible.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

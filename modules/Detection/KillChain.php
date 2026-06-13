@@ -56,6 +56,41 @@ final class KillChain
     }
 
     /**
+     * Longest run of DISTINCT tactics, in time order, whose kill-chain phase is
+     * non-decreasing — i.e. the attack's progression through the kill chain.
+     * Used to surface novel multi-stage chains that match no named template.
+     * Pure / testable. (longest non-decreasing subsequence by phase index)
+     * @param array<int,string> $tacticSeq time-ordered tactic names
+     * @return array<int,string> distinct tactics in progression order
+     */
+    public static function progressionStages(array $tacticSeq): array
+    {
+        $ph = [];
+        foreach ($tacticSeq as $t) {
+            if (isset(self::TACTIC_ORDER[$t])) $ph[] = [self::TACTIC_ORDER[$t], $t];
+        }
+        $n = count($ph);
+        if ($n === 0) return [];
+        $len = array_fill(0, $n, 1);
+        $prev = array_fill(0, $n, -1);
+        for ($i = 0; $i < $n; $i++) {
+            for ($j = 0; $j < $i; $j++) {
+                if ($ph[$j][0] <= $ph[$i][0] && $len[$j] + 1 > $len[$i]) {
+                    $len[$i] = $len[$j] + 1;
+                    $prev[$i] = $j;
+                }
+            }
+        }
+        $mi = 0;
+        for ($i = 1; $i < $n; $i++) if ($len[$i] > $len[$mi]) $mi = $i;
+        $run = [];
+        for ($k = $mi; $k !== -1; $k = $prev[$k]) array_unshift($run, $ph[$k][1]);
+        $out = [];
+        foreach ($run as $t) if (!in_array($t, $out, true)) $out[] = $t;
+        return $out;
+    }
+
+    /**
      * Detect chains for a tenant and upsert attack stories.
      * @return int number of chains created/updated
      */
@@ -94,13 +129,40 @@ final class KillChain
             $tacticSeq = [];
             foreach ($pivotAlerts as $a) $tacticSeq[] = (string)$a['mitre_tactic'];
 
+            $matchedNamed = false;
             foreach (self::PATTERNS as $pat) {
                 if (!self::isOrderedSubsequence($tacticSeq, $pat['tactics'])) continue;
                 self::upsertChain($tenantId, $pat, $pType, $pValue, $pivotAlerts);
+                $matchedNamed = true;
                 $count++;
+            }
+
+            // Generic fallback: a novel chain that matches no named template but
+            // still progresses through ≥3 distinct kill-chain stages on this pivot.
+            if (!$matchedNamed) {
+                $stages = self::progressionStages($tacticSeq);
+                if (count($stages) >= 3) {
+                    $pat = [
+                        'name'     => 'Multi-Stage Attack Chain',
+                        'tactics'  => $stages,
+                        'severity' => self::severityFor($pivotAlerts),
+                    ];
+                    self::upsertChain($tenantId, $pat, $pType, $pValue, $pivotAlerts);
+                    $count++;
+                }
             }
         }
         return $count;
+    }
+
+    /** Highest member-alert severity, used to grade a generic chain. */
+    private static function severityFor(array $alerts): string
+    {
+        $rank = ['INFO' => 0, 'LOW' => 1, 'MEDIUM' => 2, 'HIGH' => 3, 'CRITICAL' => 4];
+        $names = array_flip($rank);
+        $max = 0;
+        foreach ($alerts as $a) $max = max($max, $rank[strtoupper((string)$a['severity'])] ?? 0);
+        return $names[$max] ?? 'MEDIUM';
     }
 
     private static function upsertChain(string $tenantId, array $pat, string $pType, string $pValue, array $alerts): void
@@ -119,6 +181,7 @@ final class KillChain
             "SELECT id FROM attack_chains WHERE tenant_id = :t AND name = :n AND pivot_type = :pt AND pivot_value = :pv",
             ['t' => $tenantId, 'n' => $pat['name'], 'pt' => $pType, 'pv' => $pValue]
         );
+        $chainId = $existing['id'] ?? Ulid::generate();
 
         $data = [
             'tenant_id'   => $tenantId,
@@ -136,13 +199,25 @@ final class KillChain
         ];
 
         if ($existing) {
-            DB::update('attack_chains', $data, ['id' => $existing['id']]);
+            DB::update('attack_chains', $data, ['id' => $chainId]);
         } else {
-            $data['id'] = Ulid::generate();
+            $data['id'] = $chainId;
             $data['first_seen'] = $firstSeen;
             DB::insert('attack_chains', $data);
-            Audit::log('correlation.attack_chain', 'attack_chain', $data['id'], 'success',
+            Audit::log('correlation.attack_chain', 'attack_chain', $chainId, 'success',
                        ['name' => $pat['name'], 'pivot' => "$pType:$pValue"]);
+        }
+
+        // Back-link member alerts to this story so analysts see the correlation
+        // directly on the alert (correlation_id, migration 0012).
+        if ($alertIds) {
+            $params = ['cid' => $chainId, 't' => $tenantId];
+            $ph = [];
+            foreach ($alertIds as $i => $aid) { $ph[] = ":a$i"; $params["a$i"] = $aid; }
+            DB::run(
+                "UPDATE alerts SET correlation_id = :cid WHERE tenant_id = :t AND id IN (" . implode(',', $ph) . ")",
+                $params
+            );
         }
     }
 
