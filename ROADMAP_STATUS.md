@@ -284,7 +284,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | ✅ COMPLETE |
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | ✅ COMPLETE |
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | ✅ COMPLETE |
-| 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
+| 10 | SOAR (terminate/disable/Slack/Teams/approvals) | ✅ COMPLETE |
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
 | 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
@@ -414,3 +414,13 @@ threat-intel hits + attack-chain membership into `composite_risk` (max-leaning b
 on `ueba_entity_scores` (`composite_risk`/`risk_signals`, migration 0014). Worker-recomputed at minute 26 and
 on manual recompute; exposed at `GET /ueba/risk`. 4 new unit tests (`Task13RiskTest`); live run verified;
 suite 127/0/493. Additive migration, off the ingestion hot path.
+
+### ✅ Task 10 — SOAR — COMPLETE (2026-06-13)
+Audit-first: the SOAR stack was already rich (`Playbooks\Engine` auto-trigger/manual/worker drain + 21
+executing actions incl. EDR isolate/kill via `CommandQueue`, block_ip, disable_user, Slack/Teams/email/
+webhook, AI triage, ticketing). The one real gap — no human approval gate — is closed: a step with
+`requires_approval: true` pauses the run (`status=awaiting_approval`) until an authorized analyst approves;
+the engine resumes from the awaiting step (resume-safe via `steps_state`) or cancels on deny. Opt-in, so
+existing playbooks are unchanged. New API `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`;
+migrations 0015/0016 add `awaiting_step`/`approved_at`. 2 new unit tests + live pause→approve→resume and
+deny→cancel verified; suite 129/0/497. Off the ingestion hot path, backward-compatible.

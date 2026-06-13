@@ -64,8 +64,11 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   (behavioral + alert pressure + ASM exposure + intel + attack-chain → `composite_risk` on
   `ueba_entity_scores`, migration 0014). Worker minute 26; `GET /ueba/risk`. `RiskEngine`/
   `BehaviorScorer` roles preserved. `Task13RiskTest` (4). Suite 127/0/493.
-- ▶ **Next (per priority): Task 10 — SOAR enhancements**, then ASM (12), MSSP (17),
-  Exec Dashboards (16); then 11, 15, 18, 19.
+- ✅ **Task 10 — SOAR** — added human approval gates to the existing `Playbooks\Engine`
+  (`requires_approval: true` → pause/resume; `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`;
+  migrations 0015/0016). 21 existing actions verified. `Task10SoarTest` (2) + live flow. Suite 129/0/497.
+- ▶ **Next (per priority): Task 12 — ASM 2.0**, then MSSP (17), Exec Dashboards (16);
+  then 11, 15, 18, 19.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

@@ -69,8 +69,10 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **NEW — 9 cloud detection packs** (Sigma content, run through the single `Detection\Engine`): AWS root-account usage (T1078.004), console login without MFA, IAM privilege escalation (T1098), logging/GuardDuty disabled (T1562.008), S3 public-exposure change (T1530), security-group opened to 0.0.0.0/0 (T1190); GCP IAM owner/editor grant (T1098); Azure risky/legacy-auth sign-in (T1078.004); Kubernetes exec/attach into pod (T1609/T1610).
 - ✅ **ENGINE FIX:** `Sigma::haystackContains` now uses `JSON_UNESCAPED_SLASHES`, so bare-string selectors containing `/` (CIDRs `0.0.0.0/0`, GCP `roles/owner`, URLs, paths) match correctly — previously they never did. 9 new end-to-end tests (`Task9CloudTest`: Normalizer → rule); suite 117/0/469. Rules seeded production, off the ingestion hot path.
 
-### Task 10 — SOAR → 🟡 (playbooks exist, add actions/integrations)
-- ✅ `Playbooks/Engine`, playbook_runs, IOC-block, isolate. 🔴 **Session termination, account disable, Slack/Teams/webhook actions, approval workflows**.
+### Task 10 — SOAR → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented (gap analysis corrected):** `Playbooks\Engine` (auto-trigger on alert, manual run, worker drain) + 21 executing `Actions` — incl. `isolate_endpoint`/`kill_process`/`quarantine_file` (via `EDR\CommandQueue` → agent), `block_ip`/`unblock_ip`, `disable_user`, `notify_slack`/`notify_teams`/`notify_email`/`notify_webhook`, enrichment, AI triage, ticketing, case ops. Recorded in `playbook_runs`.
+- ✅ **NEW — human approval gates for destructive steps:** a step opting in with `requires_approval: true` pauses the run (`status=awaiting_approval`) until an authorized analyst approves; `Engine` resumes from the awaiting step (resume-safe via `steps_state`) on approve, or cancels on deny. Backward-compatible (existing playbooks without the flag run unchanged). New API: `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny` (perm `playbook.run`, tenant-scoped). Migrations 0015/0016 add `awaiting_step`/`approved_at` (reused existing `approval_state`/`approved_by`).
+- 2 new unit tests (`Task10SoarTest`, pure gate logic) + live end-to-end flow verified (pause→approve→resume→succeeded; deny→cancelled). Suite 129/0/497. Off the ingestion hot path.
 
 ### Task 11 — Threat Hunting → 🟡 (HuntEngine strong)
 - ✅ KQL/Sigma/IOC/Timeline/ATT&CK/Entity hunt. 🔴 **Risk hunting, behavioral hunting packs, saved hunts**.

@@ -105,6 +105,32 @@ switch ($action) {
         $run = DB::first("SELECT * FROM playbook_runs WHERE id=:i", ['i' => $rid]);
         echo json_encode(['run' => $run]);
         return;
+
+    case 'approvals':
+        // Runs paused awaiting human approval of a destructive step.
+        $rows = DB::all(
+            "SELECT pr.id, pr.playbook_id, pb.name AS playbook_name, pr.alert_id, pr.awaiting_step,
+                    pr.triggered_by, pr.created_at, pr.started_at
+               FROM playbook_runs pr JOIN playbooks pb ON pb.id = pr.playbook_id
+              WHERE pr.tenant_id = :t AND pr.status = 'awaiting_approval'
+              ORDER BY pr.started_at ASC", ['t' => $tid]
+        );
+        echo json_encode(['data' => $rows]);
+        return;
+
+    case 'approve':
+    case 'deny':
+        Auth::require('playbook.run');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $run = DB::first("SELECT id FROM playbook_runs WHERE id=:i AND tenant_id=:t AND status='awaiting_approval'", ['i' => $id, 't' => $tid]);
+        if (!$run) { http_response_code(404); echo json_encode(['error' => 'not_found_or_not_pending']); return; }
+        $uid = Auth::user()['id'] ?? null;
+        $ok = $action === 'approve'
+            ? Engine::approve((string)$id, $uid)
+            : Engine::deny((string)$id, $uid, (string)($request->json()['reason'] ?? ''));
+        $fresh = DB::first("SELECT id, status, approval_state, awaiting_step FROM playbook_runs WHERE id=:i", ['i' => $id]);
+        echo json_encode(['ok' => $ok, 'run' => $fresh]);
+        return;
 }
 
 http_response_code(404);

@@ -108,6 +108,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   `GET /ueba/risk` (top-200 by composite). `RiskEngine` (login auth) and `BehaviorScorer` (behavioral) keep
   their existing roles. 4 new unit tests (`Task13RiskTest`); live run verified; suite **127/0/493**. Additive
   migration, off the ingestion hot path.
+- **Task 10 (SOAR) — COMPLETE:** audit confirmed the playbook engine + 21 executing actions already exist
+  (EDR isolate/kill via CommandQueue, block_ip, disable_user, Slack/Teams/email/webhook, AI triage, ticketing).
+  Added the missing piece — **human approval gates**: a step with `requires_approval: true` pauses the run
+  (`status=awaiting_approval`) until an authorized analyst approves; `Engine` resumes from the awaiting step
+  (resume-safe via `steps_state`) or cancels on deny. Opt-in → existing playbooks unchanged. New API
+  `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`; migrations 0015/0016 add `awaiting_step`/
+  `approved_at`. 2 new unit tests + live pause→approve→resume / deny→cancel verified; suite **129/0/497**.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

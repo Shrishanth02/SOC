@@ -135,12 +135,15 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     $r->get('/playbooks',              'api/v1/playbooks.php');
     $r->get('/playbooks/catalog',      'api/v1/playbooks.php?action=catalog');
+    $r->get('/playbooks/approvals',    'api/v1/playbooks.php?action=approvals');
     $r->post('/playbooks',             'api/v1/playbooks.php?action=create');
     $r->get('/playbooks/{id}',         'api/v1/playbooks.php?action=show');
     $r->put('/playbooks/{id}',         'api/v1/playbooks.php?action=update');
     $r->post('/playbooks/{id}/toggle', 'api/v1/playbooks.php?action=toggle');
     $r->delete('/playbooks/{id}',      'api/v1/playbooks.php?action=delete');
     $r->post('/playbooks/{id}/run',    'api/v1/playbooks.php?action=run');
+    $r->post('/playbooks/{id}/approve','api/v1/playbooks.php?action=approve');
+    $r->post('/playbooks/{id}/deny',   'api/v1/playbooks.php?action=deny');
 
     $r->post('/hunt',                  'api/v1/hunt.php');
     $r->get('/hunt/stream',            'api/v1/hunt.php?action=stream');
