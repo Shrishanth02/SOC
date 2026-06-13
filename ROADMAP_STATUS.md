@@ -289,7 +289,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | ✅ COMPLETE |
 | 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
-| 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
+| 15 | Zero Trust Analytics (continuous auth/trust scores) | ✅ COMPLETE |
 | 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | ✅ COMPLETE |
 | 17 | MSSP Enhancements (tenant risk/usage/billing) | ✅ COMPLETE |
 | 18 | Performance & Scale | 🟡 queue/OpenSearch ready |
@@ -459,3 +459,11 @@ cred-dumping/T1003, LOLBin/T1218, web-injection, cloud-control-plane, failed-aut
 one-click run using a real HuntEngine mode. New API `GET /hunt/packs`, `POST /hunt/save`, `POST /hunt/{id}/run`
 (reuses the existing dispatch + records the run), `DELETE /hunt/{id}`; hunt view shows a packs row. 2 new tests
 + live verified; suite 144/0/584. Additive table, off the ingestion hot path.
+
+### ✅ Task 15 — Zero Trust Analytics — COMPLETE (2026-06-13)
+Login-time risk (`RiskEngine`), MFA and UEBA per-user scores existed, but there was no *continuous* identity
+trust score. Added `core/TrustScore` — fuses MFA posture + latest login risk factors + UEBA composite/ATO risk
++ privileged-role scrutiny into a 0-100 trust score with allow/step_up/deny recommendation. Reuses existing
+signals (no parallel scorer). Pure `compute()` + DB `forUser()`/`forTenant()` (compute-on-read, no migration);
+privileged identities held to a stricter bar. New API `GET /ueba/trust` (+ `?key=`). 5 new tests; live verified
+(admin w/o MFA → step_up, analyst → allow). Suite 149/0/597. Off the ingestion hot path.

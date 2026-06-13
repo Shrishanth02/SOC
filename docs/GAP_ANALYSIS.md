@@ -96,8 +96,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **NEW — 5 AI-security detection packs** (Sigma content through the single `Detection\Engine`, mapped to OWASP LLM Top 10 + ATT&CK + MITRE ATLAS, gated to `category: llm` to avoid FPs on general traffic): prompt injection (LLM01 / ATLAS T0051), jailbreak (LLM01 / T0054), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06 / T1552), insecure tool/agent action (LLM08 / T0053 / T1059).
 - 6 new end-to-end tests (`Task14AiSecurityTest`: Normalizer→rule); suite 123/0/482. Rules seeded production, off the ingestion hot path.
 
-### Task 15 — Zero Trust Analytics → 🔴 (new)
-- ✅ `SessionManager`, `WebAuthn`, risk scoring. 🔴 **Continuous auth, device/identity/session trust scoring, conditional-access analytics**.
+### Task 15 — Zero Trust Analytics → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** login-time `RiskEngine::assess()` (impossible-travel/new-country/new-device/failures → `login_history.risk_factors`, action allow/step_up/deny), `SessionManager`/`WebAuthn`, MFA enforcement, UEBA per-user scores. Gap = no *continuous* per-identity trust score.
+- ✅ **NEW — continuous trust scoring:** `core/TrustScore` fuses MFA posture + latest login risk factors (`login_history`) + UEBA behavioural risk (`composite_risk`/`ato_score`) + privileged-role scrutiny into a 0-100 **trust score** with an allow/step_up/deny recommendation. Reuses existing signals (no parallel scorer, no duplication of `EntityRisk`). Pure `compute()` + DB-backed `forUser()`/`forTenant()` (compute-on-read, no migration). Privileged identities (super_admin/tenant_admin/engineer) held to a stricter bar (step-up <90 vs <70).
+- ✅ **API:** `GET /ueba/trust` (all users, lowest-trust first) and `GET /ueba/trust?key=<user>` (one identity with factor breakdown).
+- 5 new unit tests (`Task15ZeroTrustTest`); live verified (admin w/o MFA → step_up via privileged bar; analyst → allow). Suite 149/0/597. Off the ingestion hot path.
 
 ### Task 16 — SOC Metrics & Exec Dashboards → ✅ COMPLETE (2026-06-13)
 - ✅ **VERIFIED already implemented:** 5 dashboard variants (exec/soc/threat/compliance/mssp) in `Dashboard\DashboardService`; the exec variant already computed case MTTR + SLA compliance.

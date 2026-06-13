@@ -141,6 +141,12 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   T1218, web-injection, cloud-control-plane, failed-auth surge, IOC sweep) — each a one-click run using a real
   HuntEngine mode. New API `GET /hunt/packs`, `POST /hunt/save`, `POST /hunt/{id}/run` (reuses existing dispatch
   + records run), `DELETE /hunt/{id}`; hunt view gains a packs row. 2 new unit tests + live verified; suite **144/0/584**.
+- **Task 15 (Zero Trust Analytics) — COMPLETE:** added `core/TrustScore` — a continuous per-identity trust
+  score (0-100 + allow/step_up/deny) fusing MFA posture + latest login risk factors (`login_history`) + UEBA
+  behavioural/ATO risk + privileged-role scrutiny. Reuses existing signals (no parallel scorer, no `EntityRisk`
+  duplication); compute-on-read (no migration). Privileged identities held to a stricter bar. New API
+  `GET /ueba/trust` (all users lowest-first) + `?key=<user>`. 5 new unit tests; live verified (admin w/o MFA →
+  step_up, analyst → allow); suite **149/0/597**.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

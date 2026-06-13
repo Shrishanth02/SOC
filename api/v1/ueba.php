@@ -6,7 +6,7 @@ if (!defined("BASE_PATH")) {
     require BASE_PATH . "/config/bootstrap.php";
 }
 
-use Spectranox\Core\{Auth, DB, Tenant, Csrf, Http\Request};
+use Spectranox\Core\{Auth, DB, Tenant, Csrf, TrustScore, Http\Request};
 use Spectranox\Modules\UEBA\{BehaviorScorer, PeerGroup, EntityRisk};
 
 /** @var Request $request */
@@ -56,6 +56,20 @@ switch ($action) {
             );
         } catch (\Throwable $e) { http_response_code(409); echo json_encode(['error' => 'migration_required', 'detail' => 'Run migration 0014']); return; }
         echo json_encode(['data' => $rows]);
+        return;
+
+    case 'trust':
+        // Zero-Trust: continuous per-identity trust scores (lowest first), or one user via ?key=.
+        $key = (string)($_GET['key'] ?? $id ?? '');
+        try {
+            if ($key !== '') {
+                $one = TrustScore::forUser($tid, $key);
+                if (!$one) { http_response_code(404); echo json_encode(['error' => 'user_not_found']); return; }
+                echo json_encode($one);
+            } else {
+                echo json_encode(['data' => TrustScore::forTenant($tid)]);
+            }
+        } catch (\Throwable $e) { http_response_code(409); echo json_encode(['error' => 'migration_required', 'detail' => $e->getMessage()]); return; }
         return;
 
     case 'peer_groups':

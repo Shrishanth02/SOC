@@ -160,6 +160,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     // UEBA 2.0 (Task 4)
     $r->get('/ueba/entities',          'api/v1/ueba.php?action=entities');
     $r->get('/ueba/risk',              'api/v1/ueba.php?action=risk');
+    $r->get('/ueba/trust',             'api/v1/ueba.php?action=trust');
     $r->get('/ueba/entity',            'api/v1/ueba.php?action=entity');
     $r->get('/ueba/peer-groups',       'api/v1/ueba.php?action=peer_groups');
     $r->post('/ueba/recompute',        'api/v1/ueba.php?action=recompute');

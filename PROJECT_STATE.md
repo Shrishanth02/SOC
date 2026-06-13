@@ -79,7 +79,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 11 — Threat Hunting** — saved-hunt library: `saved_hunts` (migration 0018),
   `Hunt\Manager`, 8 builtin packs (`data_hunts/builtin`), API `/hunt/packs|save|{id}/run|{id}`,
   view packs row. `Task11HuntPacksTest` (2). Suite 144/0/584.
-- ▶ **Remaining: Task 15 (Zero Trust Analytics), 18 (Perf/Scale), 19 (Final review).**
+- ✅ **Task 15 — Zero Trust Analytics** — `core/TrustScore`: continuous per-identity trust
+  (MFA + login risk factors + UEBA composite/ATO + privilege → 0-100 + allow/step_up/deny),
+  `GET /ueba/trust`. `Task15ZeroTrustTest` (5). Suite 149/0/597.
+- ▶ **Remaining: Task 18 (Performance & Scale), 19 (Final enterprise review + 3 reports).**
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
