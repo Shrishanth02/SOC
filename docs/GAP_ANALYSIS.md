@@ -96,8 +96,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 ### Task 15 — Zero Trust Analytics → 🔴 (new)
 - ✅ `SessionManager`, `WebAuthn`, risk scoring. 🔴 **Continuous auth, device/identity/session trust scoring, conditional-access analytics**.
 
-### Task 16 — SOC Metrics & Exec Dashboards → 🟡 (dashboards exist)
-- ✅ Dashboard variants (exec/soc/threat/compliance/mssp). 🔴 **MTTD/MTTR/SLA, analyst+automation metrics, executive security score, board reporting**.
+### Task 16 — SOC Metrics & Exec Dashboards → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** 5 dashboard variants (exec/soc/threat/compliance/mssp) in `Dashboard\DashboardService`; the exec variant already computed case MTTR + SLA compliance.
+- ✅ **NEW — full SOC KPI set + executive scorecard:** extended `executive()` with **MTTD** (detection latency `first_seen`→`created_at`, minutes), **alert MTTR** (`created_at`→`closed_at`, hours), and **triage rate** (% of 30d alerts moved beyond `open`). Added `Dashboard\Metrics` — a pure, tested **security-posture scorecard** (0-100 + A–F grade) blending risk (30) + SLA (25) + responsiveness/MTTR (20) + triage (15) + critical-backlog (10), returned with a per-factor breakdown.
+- ✅ **UI:** `views/dashboards.php` exec tab now shows the posture grade card (color-graded A–F) + a metrics row (MTTD / alert MTTR / triage rate / case MTTR / SLA).
+- 5 new unit tests (`Task16MetricsTest`, pure scorecard math); live `executive()` verified (score 100/A with factor breakdown). Suite 142/0/530. Tenant-scoped, off the ingestion hot path.
 
 ### Task 17 — MSSP Enhancements → ✅ COMPLETE (2026-06-13)
 - ✅ **VERIFIED already implemented:** `MSSP\TenantManager` (branding/quotas/billing + `enforce`/`recordUsage` writing `tenant_usage`), `super_admin`-only fleet console (`/api/v1/fleet`) with per-tenant alert/asset/event rollup + tenant-context switch; operator/home tenant excluded from client lists.

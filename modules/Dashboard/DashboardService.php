@@ -6,6 +6,7 @@ namespace Spectranox\Modules\Dashboard;
 use Spectranox\Core\DB;
 use Spectranox\Modules\Alerts\Manager as Alerts;
 use Spectranox\Modules\Cases\Manager as Cases;
+use Spectranox\Modules\Dashboard\Metrics;
 
 /**
  * Enterprise dashboard metric builders. Each variant returns a compact,
@@ -41,15 +42,40 @@ final class DashboardService
 
         $slaTotal = (int)DB::value("SELECT COUNT(*) FROM cases WHERE tenant_id=:t AND closed_at IS NOT NULL AND closed_at >= NOW() - INTERVAL 30 DAY", ['t' => $tid]);
         $slaMet   = (int)DB::value("SELECT COUNT(*) FROM cases WHERE tenant_id=:t AND closed_at IS NOT NULL AND closed_at >= NOW() - INTERVAL 30 DAY AND (sla_due_at IS NULL OR closed_at <= sla_due_at)", ['t' => $tid]);
+        $slaPct   = $slaTotal > 0 ? round($slaMet / $slaTotal * 100, 1) : 100.0;
         $vulns = self::vulnSummary($tid);
         $trend = DB::all("SELECT DATE(occurred_at) d, COUNT(*) c FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 30 DAY GROUP BY d ORDER BY d", ['t' => $tid]);
+
+        // MTTD — detection latency from first matching event to alert creation (minutes), 30d.
+        $mttdMin = (float)(DB::value(
+            "SELECT AVG(TIMESTAMPDIFF(SECOND, first_seen, created_at)) FROM alerts
+              WHERE tenant_id=:t AND created_at >= NOW() - INTERVAL 30 DAY AND first_seen <= created_at",
+            ['t' => $tid]
+        ) ?? 0) / 60.0;
+        // MTTR (alerts) — created to closed (hours), 30d.
+        $alertMttrH = (float)(DB::value(
+            "SELECT AVG(TIMESTAMPDIFF(SECOND, created_at, closed_at)) FROM alerts
+              WHERE tenant_id=:t AND closed_at IS NOT NULL AND closed_at >= NOW() - INTERVAL 30 DAY",
+            ['t' => $tid]
+        ) ?? 0) / 3600.0;
+        // Triage rate — share of 30d alerts moved beyond 'open'.
+        $alertTotal = (int)DB::value("SELECT COUNT(*) FROM alerts WHERE tenant_id=:t AND created_at >= NOW() - INTERVAL 30 DAY", ['t' => $tid]);
+        $alertTriaged = (int)DB::value("SELECT COUNT(*) FROM alerts WHERE tenant_id=:t AND created_at >= NOW() - INTERVAL 30 DAY AND status <> 'open'", ['t' => $tid]);
+        $triageRate = $alertTotal > 0 ? round($alertTriaged / $alertTotal * 100, 1) : 100.0;
+
+        $mttrHours = round((float)($cases['avg_mttr_h'] ?? 0), 1);
+        $scorecard = Metrics::scorecard((float)$risk, $slaPct, $mttrHours, (int)$alerts['critical'], $triageRate);
 
         return [
             'time' => date('c'), 'variant' => 'exec',
             'risk_score' => $risk,
             'open_critical' => (int)$alerts['critical'], 'open_high' => (int)$alerts['high'],
-            'cases_open' => $cases['open'] ?? 0, 'mttr_hours' => round((float)($cases['avg_mttr_h'] ?? 0), 1),
-            'sla_compliance_pct' => $slaTotal > 0 ? round($slaMet / $slaTotal * 100, 1) : 100.0,
+            'cases_open' => $cases['open'] ?? 0, 'mttr_hours' => $mttrHours,
+            'mttd_minutes' => round($mttdMin, 1),
+            'alert_mttr_hours' => round($alertMttrH, 1),
+            'triage_rate_pct' => $triageRate,
+            'sla_compliance_pct' => $slaPct,
+            'scorecard' => $scorecard,
             'vulnerabilities' => $vulns,
             'events_trend_30d' => $trend,
         ];

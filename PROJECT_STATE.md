@@ -73,7 +73,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 17 — MSSP Enhancements** — enriched the super_admin fleet console with unified
   entity risk (composite_risk), asset exposure, cert-expiring flag, and quota/usage burn;
   new pure `TenantManager::fleetRisk()`/`usagePct()`. `Task17MsspFleetTest` (4). Suite 137/0/518.
-- ▶ **Next (per priority): Task 16 — Executive Dashboards**, then 11, 15, 18, 19.
+- ✅ **Task 16 — SOC Metrics / Exec Dashboards** — added MTTD/alert-MTTR/triage-rate +
+  `Dashboard\Metrics` posture scorecard (0-100, A–F) to the exec dashboard + UI grade card.
+  `Task16MetricsTest` (5). Suite 142/0/530.
+- ▶ **Remaining: Task 11 (Threat Hunting), 15 (Zero Trust), 18 (Perf/Scale), 19 (Final review).**
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

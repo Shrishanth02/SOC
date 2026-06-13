@@ -129,6 +129,12 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   the new pure `TenantManager::fleetRisk()` so a quiet tenant with a high-risk entity or exposed asset still
   surfaces; totals gain `over_quota`/`certs_expiring`. 4 new unit tests (`Task17MsspFleetTest`); live fleet
   query verified; suite **137/0/518**. Operator-only, off the ingestion hot path.
+- **Task 16 (SOC Metrics / Exec Dashboards) — COMPLETE:** the exec dashboard already had case MTTR + SLA.
+  Extended `DashboardService::executive()` with MTTD (detection latency first_seen→created_at), alert MTTR
+  (created_at→closed_at) and triage rate (% of 30d alerts moved beyond `open`), plus a new pure
+  `Dashboard\Metrics` security-posture scorecard (0-100 + A–F grade) blending risk + SLA + responsiveness +
+  triage + critical-backlog with a per-factor breakdown. Exec view renders the grade card + metrics row.
+  5 new unit tests (`Task16MetricsTest`); live `executive()` verified (100/A); suite **142/0/530**.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

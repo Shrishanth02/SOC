@@ -290,7 +290,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
-| 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | 🟡 dashboards exist |
+| 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | ✅ COMPLETE |
 | 17 | MSSP Enhancements (tenant risk/usage/billing) | ✅ COMPLETE |
 | 18 | Performance & Scale | 🟡 queue/OpenSearch ready |
 | 19 | Final Enterprise Review + 3 reports | 🔴 |
@@ -443,3 +443,10 @@ flag (Task 12), and quota/usage burn (today's events vs `max_events_day` → `us
 risk/level is computed by the new pure `TenantManager::fleetRisk()` so a quiet tenant harboring a high-risk
 entity or exposed asset still surfaces; totals gain `over_quota`/`certs_expiring`. New pure helpers
 `usagePct`/`fleetRisk`. 4 new tests; live fleet query verified; suite 137/0/518. Operator-only, off the hot path.
+
+### ✅ Task 16 — SOC Metrics / Exec Dashboards — COMPLETE (2026-06-13)
+The exec dashboard already had case MTTR + SLA compliance. Extended `DashboardService::executive()` with MTTD
+(detection latency first_seen→created_at), alert MTTR (created_at→closed_at), and triage rate (% of 30d alerts
+moved beyond `open`), plus a new pure `Dashboard\Metrics` **security-posture scorecard** (0-100 + A–F grade)
+blending risk + SLA + responsiveness + triage + critical-backlog with a per-factor breakdown. The exec view
+renders the grade card + a metrics row. 5 new unit tests; live `executive()` verified (100/A). Suite 142/0/530.

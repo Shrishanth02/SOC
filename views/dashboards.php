@@ -20,12 +20,33 @@ ob_start();
 
   <!-- Executive -->
   <div x-show="tab==='exec'" class="space-y-4">
+    <!-- Security posture scorecard -->
+    <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-5 py-4 flex items-center gap-5" x-show="d.scorecard">
+      <div class="flex items-center justify-center w-20 h-20 rounded-xl border-2 shrink-0"
+           :class="gradeColor(d.scorecard && d.scorecard.grade)">
+        <span class="text-4xl font-black" x-text="d.scorecard ? d.scorecard.grade : '-'"></span>
+      </div>
+      <div class="flex-1">
+        <div class="text-[10px] uppercase tracking-widest text-slate-500">Security posture score</div>
+        <div class="text-2xl font-extrabold text-white"><span x-text="d.scorecard ? d.scorecard.score : 0"></span><span class="text-slate-500 text-base">/100</span></div>
+        <div class="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-[11px] text-slate-400">
+          <template x-for="(v,k) in (d.scorecard ? d.scorecard.factors : {})" :key="k">
+            <span><span class="text-slate-500" x-text="k"></span>: <span class="text-slate-200 font-mono" x-text="v"></span></span>
+          </template>
+        </div>
+      </div>
+    </div>
     <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">MTTD (min)</div><div class="text-2xl font-extrabold text-white" x-text="d.mttd_minutes ?? 0"></div></div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Alert MTTR (h)</div><div class="text-2xl font-extrabold text-white" x-text="d.alert_mttr_hours ?? 0"></div></div>
+      <div class="bg-sky-500/10 border border-sky-500/30 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Triage rate</div><div class="text-2xl font-extrabold text-sky-300" x-text="(d.triage_rate_pct ?? 0)+'%'"></div></div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Case MTTR (h)</div><div class="text-2xl font-extrabold text-white" x-text="d.mttr_hours ?? 0"></div></div>
+      <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">SLA met</div><div class="text-2xl font-extrabold text-emerald-300" x-text="(d.sla_compliance_pct ?? 0)+'%'"></div></div>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
       <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Risk score</div><div class="text-2xl font-extrabold" :class="riskColor(d.risk_score)" x-text="d.risk_score ?? 0"></div></div>
       <div class="bg-rose-500/10 border border-rose-500/30 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Open critical</div><div class="text-2xl font-extrabold text-rose-300" x-text="d.open_critical ?? 0"></div></div>
       <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">Open high</div><div class="text-2xl font-extrabold text-amber-300" x-text="d.open_high ?? 0"></div></div>
-      <div class="bg-slate-900/60 border border-slate-800 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">MTTR (h)</div><div class="text-2xl font-extrabold text-white" x-text="d.mttr_hours ?? 0"></div></div>
-      <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-3"><div class="text-[10px] uppercase tracking-widest text-slate-500">SLA met</div><div class="text-2xl font-extrabold text-emerald-300" x-text="(d.sla_compliance_pct ?? 0)+'%'"></div></div>
     </div>
     <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
       <div class="text-xs uppercase tracking-widest text-slate-500 mb-2">Event volume (30d)</div>
@@ -121,6 +142,7 @@ function dashboards(isSuper) {
     sev(s){ return ({CRITICAL:'bg-rose-500/20 text-rose-300',HIGH:'bg-amber-500/20 text-amber-300',MEDIUM:'bg-yellow-500/20 text-yellow-300',LOW:'bg-sky-500/20 text-sky-300'})[s]||'bg-slate-700 text-slate-300'; },
     heatClass(c){ c=Number(c); return c>=50?'bg-rose-500/30 text-rose-200':c>=10?'bg-amber-500/25 text-amber-200':'bg-slate-800 text-slate-300'; },
     barH(c, arr){ const max=Math.max(1,...(arr||[]).map(x=>Number(x.c))); return Math.max(3, Number(c)/max*100); },
+    gradeColor(g){ return ({A:'border-emerald-500/50 text-emerald-300',B:'border-sky-500/50 text-sky-300',C:'border-amber-500/50 text-amber-300',D:'border-orange-500/50 text-orange-300',F:'border-rose-500/50 text-rose-300'})[g]||'border-slate-700 text-slate-400'; },
   };
 }
 </script>
