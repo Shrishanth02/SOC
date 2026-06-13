@@ -288,7 +288,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
 | 13 | Risk Engine (unified user/asset/host/campaign) | 🟡 RiskEngine exists |
-| 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | 🔴 |
+| 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
 | 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | 🟡 dashboards exist |
 | 17 | MSSP Enhancements (tenant risk/usage/billing) | 🟡 MSSP exists |
@@ -396,3 +396,12 @@ GCP IAM owner/editor grant; Azure risky/legacy sign-in; Kubernetes pod exec/atta
 `Sigma::haystackContains` now uses `JSON_UNESCAPED_SLASHES` so bare-string selectors with `/` (CIDRs, GCP
 roles, URLs) match. 9 new end-to-end tests (`Task9CloudTest`, Normalizer→rule); suite 117/0/469. Rules seeded
 production, off the ingestion hot path.
+
+### ✅ Task 14 — AI Security — COMPLETE (2026-06-13)
+No defensive AI-security existed (`core/AI` is the assistant copilot, not a control). Extended
+`Integrations\Normalizer` in place with an `llm_app` adapter (category `llm`; prompt/messages/tool_calls
+preserved in `events.raw`) and added 5 AI-security Sigma packs through the single `Detection\Engine`, mapped to
+OWASP LLM Top 10 + ATT&CK + MITRE ATLAS and gated to `category: llm`: prompt injection (LLM01/T0051),
+jailbreak (LLM01/T0054), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06/T1552), insecure
+tool/agent action (LLM08/T0053/T1059). 6 new end-to-end tests (`Task14AiSecurityTest`); suite 123/0/482.
+Rules seeded production, off the ingestion hot path.

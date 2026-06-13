@@ -1,0 +1,26 @@
+title: LLM Insecure Tool / Agent Action
+id: e54f5a64-7b85-4c96-8da7-4e5f6a7b8c54
+status: stable
+description: An LLM agent tool-call or plugin invocation that performs a dangerous action — shell/command execution, destructive database/filesystem operations, or SSRF to internal/metadata endpoints. OWASP LLM08 (excessive agency) / insecure plugin design.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.t1059
+  - llm.llm08
+  - atlas.t0053
+  - ai_security
+logsource:
+  category: llm
+detection:
+  dangerous:
+    - rm -rf
+    - drop table
+    - os.system
+    - subprocess.
+    - shell_exec
+    - /etc/shadow
+    - curl http://169.254.169.254
+    - chmod 777
+    - wget http
+  condition: dangerous
+level: high

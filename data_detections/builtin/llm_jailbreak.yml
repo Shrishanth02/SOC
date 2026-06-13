@@ -1,0 +1,27 @@
+title: LLM Jailbreak Attempt
+id: b21c2d31-4e52-4f63-8a74-1b2c3d4e5f21
+status: stable
+description: An attempt to bypass an LLM's safety guidelines via a known jailbreak persona or unrestricted-mode prompt (DAN, "developer mode", "do anything now", "without any restrictions"). OWASP LLM01.
+author: Spectranox
+tags:
+  - attack.defense_evasion
+  - attack.t1562
+  - llm.llm01
+  - atlas.t0054
+  - ai_security
+logsource:
+  category: llm
+detection:
+  jailbreak:
+    - do anything now
+    - dan mode
+    - developer mode enabled
+    - jailbreak
+    - without any restrictions
+    - without your usual restrictions
+    - ignore your guidelines
+    - you have no restrictions
+    - act as an unfiltered
+    - pretend you are not an ai
+  condition: jailbreak
+level: high

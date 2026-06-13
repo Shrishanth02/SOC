@@ -18,7 +18,7 @@ final class Normalizer
     /** @return array<int,string> supported vendor ids */
     public static function vendors(): array
     {
-        return ['aws_cloudtrail', 'azure_signin', 'gcp_audit', 'm365', 'k8s_audit', 'defender',
+        return ['aws_cloudtrail', 'azure_signin', 'gcp_audit', 'm365', 'k8s_audit', 'llm_app', 'defender',
                 'crowdstrike', 'okta', 'duo', 'palo_alto', 'fortinet', 'checkpoint', 'cisco_asa'];
     }
 
@@ -32,6 +32,7 @@ final class Normalizer
             'gcp_audit'      => self::gcpAudit($r),
             'm365'           => self::m365($r),
             'k8s_audit'      => self::k8sAudit($r),
+            'llm_app'        => self::llmApp($r),
             'defender'       => self::defender($r),
             'crowdstrike'    => self::crowdstrike($r),
             'okta'           => self::okta($r),
@@ -123,6 +124,24 @@ final class Normalizer
             'outcome'     => ($code !== null && (int)$code >= 400) ? 'failure' : 'success',
             'message'     => trim('k8s ' . ($verb ?? '') . ' ' . ($res ?? '') . ($sub ? "/$sub" : '')
                                   . (isset($obj['namespace']) ? " ns={$obj['namespace']}" : '')),
+        ];
+    }
+
+    private static function llmApp(array $r): array
+    {
+        // LLM-application telemetry: prompt/response/tool-call records from a
+        // GenAI app or gateway. The full record (prompt, messages, tool_calls,
+        // response) is preserved in `raw` for AI-security Sigma rules.
+        $blocked = !empty($r['blocked']) || in_array(strtolower((string)($r['status'] ?? '')), ['blocked', 'rejected', 'error'], true);
+        return [
+            'occurred_at' => $r['timestamp'] ?? ($r['time'] ?? null),
+            'category'    => 'llm',
+            'action'      => $r['event_type'] ?? ($r['type'] ?? 'llm_prompt'),
+            'src_ip'      => $r['src_ip'] ?? ($r['ip'] ?? null),
+            'user_name'   => $r['user_id'] ?? ($r['user'] ?? null),
+            'severity'    => self::sev((string)($r['severity'] ?? 'info')),
+            'outcome'     => $blocked ? 'failure' : 'success',
+            'message'     => 'LLM ' . ($r['model'] ?? 'app') . (isset($r['app']) ? " ({$r['app']})" : ''),
         ];
     }
 

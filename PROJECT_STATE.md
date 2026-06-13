@@ -56,8 +56,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   adapter + 9 cloud Sigma packs (AWS root/MFA/IAM/logging/S3/SG, GCP IAM, Azure risky sign-in,
   K8s pod exec) through the single Detection\Engine. Engine fix: `Sigma::haystackContains`
   uses JSON_UNESCAPED_SLASHES (CIDR/role/URL substring matching). `Task9CloudTest` (9). Suite 117/0/469.
-- ▶ **Next (per priority): Task 14 — AI Security Module** (prompt-injection/jailbreak/RAG/MCP),
-  then Risk Engine, SOAR, ASM, MSSP, Exec Dashboards.
+- ✅ **Task 14 — AI Security** — extended `Integrations\Normalizer` with an `llm_app` adapter
+  (category `llm`) + 5 OWASP-LLM/ATT&CK/ATLAS-mapped Sigma packs (prompt injection, jailbreak,
+  system-prompt leak, sensitive-data disclosure, insecure tool use) through the single Detection\Engine.
+  `Task14AiSecurityTest` (6). Suite 123/0/482.
+- ▶ **Next (per priority): Task 13 — Risk Engine**, then SOAR (10), ASM (12), MSSP (17),
+  Exec Dashboards (16); then 11, 15, 18, 19.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

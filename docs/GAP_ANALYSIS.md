@@ -81,8 +81,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 ### Task 13 — Risk Engine → 🟡 (`core/RiskEngine` exists)
 - ✅ Risk scoring on alerts, tenant risk. 🔴 **Unified user/asset/host/campaign risk fusing detections+UEBA+TI+exposure+criticality**.
 
-### Task 14 — AI Security → 🔴 (new)
-- ✅ `core/AI` (Anthropic copilot). 🔴 **Prompt-injection/jailbreak/RAG-poisoning/MCP-abuse/LLM-exfil detections**.
+### Task 14 — AI Security → ✅ COMPLETE (2026-06-13)
+- ✅ `core/AI` (Anthropic copilot) is the *assistant* feature (with PII redaction + budget); it is not a defensive control. No defensive AI-security existed.
+- ✅ **NEW — LLM-app telemetry ingestion:** extended `Integrations\Normalizer` in place with an `llm_app` adapter (category `llm`; prompt/messages/tool_calls preserved in `events.raw`) — ingested via the existing `POST /api/v1/integrations`. No new module/engine.
+- ✅ **NEW — 5 AI-security detection packs** (Sigma content through the single `Detection\Engine`, mapped to OWASP LLM Top 10 + ATT&CK + MITRE ATLAS, gated to `category: llm` to avoid FPs on general traffic): prompt injection (LLM01 / ATLAS T0051), jailbreak (LLM01 / T0054), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06 / T1552), insecure tool/agent action (LLM08 / T0053 / T1059).
+- 6 new end-to-end tests (`Task14AiSecurityTest`: Normalizer→rule); suite 123/0/482. Rules seeded production, off the ingestion hot path.
 
 ### Task 15 — Zero Trust Analytics → 🔴 (new)
 - ✅ `SessionManager`, `WebAuthn`, risk scoring. 🔴 **Continuous auth, device/identity/session trust scoring, conditional-access analytics**.

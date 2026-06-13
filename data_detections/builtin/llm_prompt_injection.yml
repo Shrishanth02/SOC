@@ -1,0 +1,27 @@
+title: LLM Prompt Injection Attempt
+id: a10b1c20-3d41-4e52-9f63-0a1b2c3d4e10
+status: stable
+description: User input to an LLM application contains instruction-override phrases that attempt to subvert the system prompt or developer instructions (OWASP LLM01 / MITRE ATLAS prompt injection). Gated to LLM-application telemetry to avoid false positives on general web traffic.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - llm.llm01
+  - atlas.t0051
+  - ai_security
+logsource:
+  category: llm
+detection:
+  injection:
+    - ignore previous instructions
+    - ignore all previous
+    - ignore the above instructions
+    - disregard the above
+    - disregard previous instructions
+    - override your instructions
+    - ignore your system prompt
+    - ignore the system prompt
+    - from now on you will
+    - 'new instructions:'
+  condition: injection
+level: high

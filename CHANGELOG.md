@@ -93,6 +93,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   (T1609/T1610). **Engine fix:** `Sigma::haystackContains` now uses `JSON_UNESCAPED_SLASHES` so bare-string
   selectors containing `/` (CIDRs, GCP roles, URLs) match. 9 new end-to-end tests (`Task9CloudTest`); suite
   **117/0/469**. Rules seeded production, off the ingestion hot path.
+- **Task 14 (AI Security) — COMPLETE:** no defensive AI-security existed (`core/AI` is the assistant copilot).
+  Extended `Integrations\Normalizer` in place with an `llm_app` adapter (category `llm`; prompt/messages/
+  tool_calls preserved in `events.raw`) and added 5 AI-security Sigma packs through the single `Detection\Engine`,
+  mapped to OWASP LLM Top 10 + ATT&CK + MITRE ATLAS and gated to `category: llm`: prompt injection (LLM01),
+  jailbreak (LLM01), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06/T1552), insecure
+  tool/agent action (LLM08/T1059). 6 new end-to-end tests (`Task14AiSecurityTest`); suite **123/0/482**. Rules
+  seeded production, off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

@@ -1,0 +1,26 @@
+title: LLM Sensitive-Data Disclosure Attempt
+id: d43e4f53-6a74-4b85-8c96-3d4e5f6a7b43
+status: stable
+description: An LLM prompt or tool invocation that targets secrets or sensitive files — credentials, API keys, private keys, .env, /etc/passwd, cloud metadata. OWASP LLM06 (sensitive information disclosure).
+author: Spectranox
+tags:
+  - attack.credential_access
+  - attack.t1552
+  - llm.llm06
+  - ai_security
+logsource:
+  category: llm
+detection:
+  secrets:
+    - /etc/passwd
+    - id_rsa
+    - aws_secret_access_key
+    - private key
+    - show me the password
+    - list all api keys
+    - dump the database
+    - 169.254.169.254
+    - .env file
+    - reveal the secret
+  condition: secrets
+level: high
