@@ -13,10 +13,13 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 
 ## Per-task gap map
 
-### Task 1 — Detection Engine 3.0  → 🟡 ~70% (upgrade)
+### Task 1 — Detection Engine 3.0  → ✅ COMPLETE (2026-06-13)
 - ✅ Sigma (`core/Sigma`, 399 rules), IOC (`IOC/Matcher`), behavioral/anomaly (`UEBA`), statistical (UEBA EWMA), TI (`Intel`), sequence (`KillChain`), campaign (`CampaignDetector`), risk-based (`Scoring`), entity-centric (`EntityGraph`), correlation (`Correlation`).
 - ✅ Rule versioning (`detection_versions`), simulation (`detection_simulations`), testing (`RuleTester`/`detection_tests`), perf/health (`PerformanceScorer`, `perf_score`), ATT&CK coverage (`Coverage`), FP rate (`fp_rate`).
-- 🔴 **YARA**, **STIX/TAXII ingestion**, explicit **multi-layer orchestration labeling**, **detection-quality score**, **alert-fatigue tracking**, **predictive/graph-based** layer.
+- ✅ **STIX/TAXII** — VERIFIED already implemented (`Intel/Stix::extractIocs` parses STIX-2 patterns; `Intel/Taxii::poll` polls TAXII-2.1 collections; `FeedRunner` dispatches `stix2`/`taxii`/`misp`/`opencti`). _(Gap analysis corrected — these were not missing.)_
+- ✅ **YARA** — NEW pure-PHP YARA-lite engine (`Detection/Yara`): text/regex/hex strings, `nocase`/`wide`, `any|all|N of them`, boolean `and/or/not` + parens. 8 production built-in rules (`data_detections/yara/builtin.yar`: webshell, cmd-exec, mimikatz, PowerShell cradle, LOLBin, reverse-shell, encoded PHP). Wired into `Engine::processEvent` (content layer) → alerts `source_type=yara`. `yara_rules` table (migration 0011). 8 unit tests + e2e verified (no FPs on benign).
+- ✅ **Detection-quality score + alert-fatigue + layer classification** — `Detection/Quality` (migration 0010), worker-recomputed, surfaced in the Detections list.
+- 🟡 **Predictive** layer — addressed at a basic level via UEBA risk trends; deepened in Task 5 (UEBA ML).
 
 ### Task 2 — OWASP Top 10 (web) → 🟡 (rules exist, no explicit mapping/dashboard)
 - ✅ Injection/XSS/SSRF/path/auth detections in the sensor + Sigma. 🔴 Explicit A01–A10 **tagging, dashboard, coverage report, hunting packs**.

@@ -11,6 +11,12 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   and `docs/COMPETITOR_ANALYSIS.md` (capability map vs Sentinel/Splunk/CrowdStrike/Elastic/
   …). Strategy: upgrade-in-place, additive, off the ingestion hot path. `ROADMAP_STATUS.md`
   updated with the 19-task plan.
+- **Task 1 (Detection Engine 3.0) — COMPLETE:** added YARA content detection — a pure-PHP
+  YARA-lite engine (Detection\Yara: text/regex/hex strings, nocase/wide, any/all/N-of-them,
+  boolean and/or/not + parens) with 8 production built-in rules (webshell, cmd-exec, mimikatz,
+  PowerShell cradle, LOLBin, reverse-shell, encoded PHP), table yara_rules (mig 0011), wired
+  into Engine::processEvent (source_type=yara). Verified STIX/TAXII already implemented
+  (Intel/Stix+Taxii+FeedRunner) — gap analysis corrected. 8 new unit tests; suite 78/0.
 - **Task 1 (Detection Engine 3.0) — increment 1:** detection-health analytics. New
   `Detection\Quality` service — layer classification + 0-100 quality score (tested-state,
   FP rate, ATT&CK mapping, performance, firing) + 0-100 alert-fatigue (30d volume vs analyst

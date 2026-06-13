@@ -130,6 +130,14 @@ if (is_dir($dir)) {
 }
 echo "  + loaded $loaded built-in detection rules\n";
 
+// ---- Built-in YARA content rules (Task 1, Detection Engine 3.0) ----
+try {
+    $yn = \Spectranox\Modules\Detection\Yara::importDir(BASE_PATH . '/data_detections/yara');
+    echo "  + loaded $yn built-in YARA rules\n";
+} catch (\Throwable $e) {
+    echo "  · YARA rules skipped (" . $e->getMessage() . ")\n";
+}
+
 // ---- Built-in playbooks ----
 $pbDir = BASE_PATH . '/data_playbooks/builtin';
 $pbLoaded = 0;

@@ -23,10 +23,38 @@ use Spectranox\Modules\Detection\DependencyManager;
 final class Engine
 {
     private array $compiledRules = [];
+    private array $yaraRules = [];
 
     public function __construct()
     {
         $this->loadRules();
+        $this->loadYara();
+    }
+
+    /** Load production YARA rules (content-detection layer). Guarded for unmigrated installs. */
+    private function loadYara(): void
+    {
+        try {
+            $rows = DB::all("SELECT id, tenant_id, name, severity, mitre_technique, rule_text FROM yara_rules WHERE status='production'");
+        } catch (\Throwable $e) { return; } // no yara_rules table yet
+        foreach ($rows as $r) {
+            try {
+                $parsed = Yara::parse((string)$r['rule_text']);
+                if (!empty($parsed['strings'])) $this->yaraRules[] = ['meta' => $r, 'parsed' => $parsed];
+            } catch (\Throwable $e) {
+                Logger::warn('yara_compile_failed', ['id' => $r['id'], 'err' => $e->getMessage()]);
+            }
+        }
+    }
+
+    /** Build the content haystack a YARA rule scans for one event. */
+    private static function yaraHaystack(array $e): string
+    {
+        $parts = [];
+        foreach (['command_line','process_name','parent_process','file_path','http_url','user_agent','message','raw'] as $f) {
+            if (!empty($e[$f])) $parts[] = (string)$e[$f];
+        }
+        return implode("\n", $parts);
     }
 
     private function loadRules(): void
@@ -144,6 +172,37 @@ final class Engine
                 }
             } catch (\Throwable $e) {
                 Logger::warn('rule_eval_failed', ['rule' => $r['id'], 'err' => $e->getMessage()]);
+            }
+        }
+
+        // 2b) YARA content detection (cheap regex/string scan over event content)
+        if ($this->yaraRules) {
+            $hay = self::yaraHaystack($event);
+            if ($hay !== '') {
+                foreach ($this->yaraRules as $yr) {
+                    $r = $yr['meta'];
+                    if ($r['tenant_id'] !== null && $r['tenant_id'] !== $event['tenant_id']) continue;
+                    try {
+                        if (Yara::fires($yr['parsed'], $hay)) {
+                            $alerts[] = AlertManager::createOrCorrelate([
+                                'tenant_id'   => $event['tenant_id'],
+                                'title'       => 'YARA: ' . $r['name'],
+                                'description' => 'YARA content rule matched event payload.',
+                                'severity'    => $r['severity'] ?? 'HIGH',
+                                'risk_score'  => Scoring::baseFor($r['severity'] ?? 'HIGH'),
+                                'confidence'  => 75,
+                                'entities'    => self::entitiesFromEvent($event),
+                                'mitre_technique' => $r['mitre_technique'] ?? ($event['mitre_technique'] ?? null),
+                                'event_ids'   => [$event['id'] ?? null],
+                                'source_type' => 'yara',
+                                'source_ref'  => $r['id'],
+                            ]);
+                            DB::run("UPDATE yara_rules SET hit_count = hit_count + 1, last_hit_at = NOW() WHERE id = :i", ['i' => $r['id']]);
+                        }
+                    } catch (\Throwable $e) {
+                        Logger::warn('yara_eval_failed', ['rule' => $r['id'], 'err' => $e->getMessage()]);
+                    }
+                }
             }
         }
 

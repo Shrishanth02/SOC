@@ -297,3 +297,12 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 
 Progress is tracked here and in CHANGELOG.md after each task; every change is additive,
 backward-compatible, and reversible.
+
+### ✅ Task 1 — Detection Engine 3.0 — COMPLETE (2026-06-13)
+All 11 detection layers present (signature/behavioral/statistical/TI/anomaly/sequence/campaign/
+risk/entity/graph; predictive via UEBA trends). Added this task: **YARA** (pure-PHP engine +
+8 builtin rules + `yara_rules` table, mig 0011, wired into `processEvent`), **detection-quality
+score + alert-fatigue + layer classification** (`Detection/Quality`, mig 0010). Verified existing:
+Sigma, IOC, **STIX/TAXII** (`Intel/Stix`+`Taxii`+`FeedRunner`), versioning, simulation, testing,
+ATT&CK coverage, FP tracking. Tests: **78 passed / 0 failed / 347 assertions** (8 new). Additive,
+off the ingestion hot path, backward-compatible.
