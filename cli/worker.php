@@ -136,30 +136,26 @@ try {
         catch (\Throwable $e) { Logger::warn('detection_quality_failed', ['err' => $e->getMessage()]); }
     }
 
-    // ─── Daily 02:10 retention — in batches so we don't hit timeout ───
+    // ─── Daily 02:10 retention — every growth table pruned in bounded batches
+    // so a large backlog can never lock a table or blow the worker budget. ───
     if ($hour === 2 && $minute === 10 && !expired($deadline)) {
         $batch = 5000;
-        $loops = 0;
-        while ($loops < 10 && !expired($deadline)) {
-            $n = DB::run(
-                "DELETE FROM events WHERE received_at < NOW() - INTERVAL :d DAY LIMIT $batch",
-                ['d' => (int)env('RETENTION_EVENTS', '90')]
-            )->rowCount();
-            $stats['retention_deleted'] += $n;
-            $loops++;
-            if ($n < $batch) break;
-        }
-        if (!expired($deadline)) {
-            $stats['retention_deleted'] += DB::run(
-                "DELETE FROM alerts WHERE created_at < NOW() - INTERVAL :d DAY",
-                ['d' => (int)env('RETENTION_ALERTS', '365')]
-            )->rowCount();
-        }
-        if (!expired($deadline)) {
-            $stats['retention_deleted'] += DB::run(
-                "DELETE FROM audit_log WHERE occurred_at < NOW() - INTERVAL :d DAY",
-                ['d' => (int)env('RETENTION_AUDIT', '2555')]
-            )->rowCount();
+        // table => [date_column, env_key, default_days]
+        $retain = [
+            'events'        => ['received_at', 'RETENTION_EVENTS', 90],
+            'alerts'        => ['created_at',  'RETENTION_ALERTS', 365],
+            'audit_log'     => ['occurred_at', 'RETENTION_AUDIT',  2555],
+            'login_history' => ['occurred_at', 'RETENTION_LOGINS', 180],
+        ];
+        foreach ($retain as $tbl => [$col, $envKey, $def]) {
+            if (expired($deadline)) break;
+            $days = (int)env($envKey, (string)$def);
+            $loops = 0;
+            do {
+                $n = DB::run("DELETE FROM `$tbl` WHERE `$col` < NOW() - INTERVAL :d DAY LIMIT $batch", ['d' => $days])->rowCount();
+                $stats['retention_deleted'] += $n;
+                $loops++;
+            } while ($n === $batch && $loops < 10 && !expired($deadline));
         }
     }
 

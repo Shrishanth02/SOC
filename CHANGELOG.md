@@ -147,6 +147,12 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   duplication); compute-on-read (no migration). Privileged identities held to a stricter bar. New API
   `GET /ueba/trust` (all users lowest-first) + `?key=<user>`. 5 new unit tests; live verified (admin w/o MFA →
   step_up, analyst → allow); suite **149/0/597**.
+- **Task 18 (Performance & Scale) — COMPLETE (app-side):** migration 0019 adds hot-path composite indexes —
+  `login_history(tenant,username,time)`, `alerts(tenant,severity,time)` + `alerts(tenant,mitre_tactic,last_seen)`,
+  `events(tenant,mitre_technique,time)` + `events(tenant,category,time)` — all EXPLAIN-confirmed as range scans
+  backing TrustScore/RiskEngine, KillChain, technique hunts and UEBA baselines. The worker's daily retention is
+  now uniform + batched across every growth table including the previously-unpruned `login_history`
+  (`RETENTION_LOGINS` default 180d), preventing table-lock on large backlogs. 2 regression tests; suite **151/0/603**.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

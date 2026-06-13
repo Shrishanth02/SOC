@@ -292,7 +292,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | ✅ COMPLETE |
 | 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | ✅ COMPLETE |
 | 17 | MSSP Enhancements (tenant risk/usage/billing) | ✅ COMPLETE |
-| 18 | Performance & Scale | 🟡 queue/OpenSearch ready |
+| 18 | Performance & Scale | ✅ COMPLETE (app-side) |
 | 19 | Final Enterprise Review + 3 reports | 🔴 |
 
 Progress is tracked here and in CHANGELOG.md after each task; every change is additive,
@@ -467,3 +467,12 @@ trust score. Added `core/TrustScore` — fuses MFA posture + latest login risk f
 signals (no parallel scorer). Pure `compute()` + DB `forUser()`/`forTenant()` (compute-on-read, no migration);
 privileged identities held to a stricter bar. New API `GET /ueba/trust` (+ `?key=`). 5 new tests; live verified
 (admin w/o MFA → step_up, analyst → allow). Suite 149/0/597. Off the ingestion hot path.
+
+### ✅ Task 18 — Performance & Scale — COMPLETE (2026-06-13, app-side)
+Audit confirmed the platform is already lean (rules loaded once; bounded per-event lookups; queue + budgeted
+worker; well-indexed hot tables). Added the concrete app-side wins: migration 0019 hot-path composite indexes
+— `login_history(tenant,username,time)`, `alerts(tenant,severity,time)` + `alerts(tenant,mitre_tactic,last_seen)`,
+`events(tenant,mitre_technique,time)` + `events(tenant,category,time)` — all confirmed used via EXPLAIN (range
+scans). Made the worker's daily retention uniform + batched across every growth table including the previously
+-unpruned `login_history` (bounded LIMIT loops; `RETENTION_LOGINS` default 180d) so backlogs can't lock tables.
+2 new regression tests; suite 151/0/603. True horizontal scale (OpenSearch/Kafka) remains infra-dependent.

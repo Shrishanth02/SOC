@@ -82,7 +82,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 15 — Zero Trust Analytics** — `core/TrustScore`: continuous per-identity trust
   (MFA + login risk factors + UEBA composite/ATO + privilege → 0-100 + allow/step_up/deny),
   `GET /ueba/trust`. `Task15ZeroTrustTest` (5). Suite 149/0/597.
-- ▶ **Remaining: Task 18 (Performance & Scale), 19 (Final enterprise review + 3 reports).**
+- ✅ **Task 18 — Performance & Scale (app-side)** — migration 0019 hot-path composite indexes
+  (EXPLAIN-confirmed) + uniform batched retention across all growth tables incl. login_history.
+  `Task18PerfTest` (2). Suite 151/0/603.
+- ▶ **Remaining: Task 19 — Final enterprise review + 3 reports.**
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done
