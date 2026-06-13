@@ -100,6 +100,14 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   jailbreak (LLM01), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06/T1552), insecure
   tool/agent action (LLM08/T1059). 6 new end-to-end tests (`Task14AiSecurityTest`); suite **123/0/482**. Rules
   seeded production, off the ingestion hot path.
+- **Task 13 (Risk Engine) — COMPLETE:** unified composite entity risk without a parallel scorer. New
+  `UEBA\EntityRisk` aggregates (per scored user/host/ip) behavioral risk + open-alert pressure (severity-
+  weighted) + ASM exposure + threat-intel hits + attack-chain membership into `composite_risk` (max-leaning
+  blend + chain boost), persisted on `ueba_entity_scores` (`composite_risk`/`risk_signals`, migration 0014,
+  additive). Worker-recomputed at minute 26 (after BehaviorScorer) and on `/ueba/recompute`; exposed at
+  `GET /ueba/risk` (top-200 by composite). `RiskEngine` (login auth) and `BehaviorScorer` (behavioral) keep
+  their existing roles. 4 new unit tests (`Task13RiskTest`); live run verified; suite **127/0/493**. Additive
+  migration, off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

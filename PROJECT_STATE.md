@@ -60,7 +60,11 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   (category `llm`) + 5 OWASP-LLM/ATT&CK/ATLAS-mapped Sigma packs (prompt injection, jailbreak,
   system-prompt leak, sensitive-data disclosure, insecure tool use) through the single Detection\Engine.
   `Task14AiSecurityTest` (6). Suite 123/0/482.
-- ▶ **Next (per priority): Task 13 — Risk Engine**, then SOAR (10), ASM (12), MSSP (17),
+- ✅ **Task 13 — Risk Engine** — unified composite entity risk via new `UEBA\EntityRisk`
+  (behavioral + alert pressure + ASM exposure + intel + attack-chain → `composite_risk` on
+  `ueba_entity_scores`, migration 0014). Worker minute 26; `GET /ueba/risk`. `RiskEngine`/
+  `BehaviorScorer` roles preserved. `Task13RiskTest` (4). Suite 127/0/493.
+- ▶ **Next (per priority): Task 10 — SOAR enhancements**, then ASM (12), MSSP (17),
   Exec Dashboards (16); then 11, 15, 18, 19.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE

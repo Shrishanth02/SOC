@@ -20,6 +20,7 @@ use Spectranox\Modules\Detection\PerformanceScorer;
 use Spectranox\Modules\UEBA\Baseline;
 use Spectranox\Modules\UEBA\BehaviorScorer;
 use Spectranox\Modules\UEBA\PeerGroup;
+use Spectranox\Modules\UEBA\EntityRisk;
 use Spectranox\Modules\Intel\FeedRunner;
 use Spectranox\Modules\Playbooks\Engine as PlaybookEngine;
 use Spectranox\Modules\Assets\Manager as Assets;
@@ -85,6 +86,12 @@ try {
     if ($minute === 25 && !expired($deadline)) {
         try { $stats['ueba_scored'] = BehaviorScorer::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_score_failed', ['err' => $e->getMessage()]); }
         try { $stats['ueba_peer_groups'] = PeerGroup::runAllTenants(); } catch (\Throwable $e) { Logger::warn('ueba_peer_failed', ['err' => $e->getMessage()]); }
+    }
+    // Unified per-entity composite risk (Task 13) — aggregates behavioral risk +
+    // alert pressure + ASM exposure + intel + attack-chain context. Runs at minute
+    // 26, after BehaviorScorer/PeerGroup have refreshed the behavioral scores.
+    if ($minute === 26 && !expired($deadline)) {
+        try { $stats['entity_risk'] = EntityRisk::runAllTenants(); } catch (\Throwable $e) { Logger::warn('entity_risk_failed', ['err' => $e->getMessage()]); }
     }
     // ASM: asset exposure recompute (Task 11), minute 45.
     if ($minute === 45 && !expired($deadline)) {

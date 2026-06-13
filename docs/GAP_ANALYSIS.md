@@ -78,8 +78,10 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 ### Task 12 — ASM 2.0 → 🟡 (ASM module exists)
 - ✅ `ASM/` (6 files), attack-surface graph, exposure scoring. 🔴 **Domain/subdomain/cert discovery, attack-path mapping, vuln correlation**.
 
-### Task 13 — Risk Engine → 🟡 (`core/RiskEngine` exists)
-- ✅ Risk scoring on alerts, tenant risk. 🔴 **Unified user/asset/host/campaign risk fusing detections+UEBA+TI+exposure+criticality**.
+### Task 13 — Risk Engine → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED division of labor (no parallel scorer):** `core/RiskEngine` = login/auth risk only (GeoIP, impossible-travel → `login_history`); `UEBA\BehaviorScorer` = behavioral entity risk (IsolationForest+ATO+insider) → `ueba_entity_scores`; `ASM\Exposure` = per-asset exposure; `Intel` = IOC scoring. These were siloed.
+- ✅ **NEW — unified composite entity risk:** `UEBA\EntityRisk` aggregates, per scored entity (user/host/ip), behavioral risk + open-alert pressure (severity-weighted) + ASM exposure + threat-intel hits + attack-chain membership into one `composite_risk` (max-leaning weighted blend + chain boost). Persisted on `ueba_entity_scores` (`composite_risk`, `risk_signals` — migration 0014, additive). Worker-recomputed at minute 26 (after BehaviorScorer); also on manual `/ueba/recompute`. Exposed at `GET /ueba/risk` (top-200 by composite). Extends the existing UEBA store/endpoint — not a third scoring path.
+- 4 new unit tests (`Task13RiskTest`, pure composite math); live run verified (alert pressure → composite). Suite 127/0/493. Off the ingestion hot path.
 
 ### Task 14 — AI Security → ✅ COMPLETE (2026-06-13)
 - ✅ `core/AI` (Anthropic copilot) is the *assistant* feature (with PII redaction + budget); it is not a defensive control. No defensive AI-security existed.

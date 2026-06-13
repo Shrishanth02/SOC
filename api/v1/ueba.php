@@ -7,7 +7,7 @@ if (!defined("BASE_PATH")) {
 }
 
 use Spectranox\Core\{Auth, DB, Tenant, Csrf, Http\Request};
-use Spectranox\Modules\UEBA\{BehaviorScorer, PeerGroup};
+use Spectranox\Modules\UEBA\{BehaviorScorer, PeerGroup, EntityRisk};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -44,6 +44,20 @@ switch ($action) {
         echo json_encode($row);
         return;
 
+    case 'risk':
+        // Unified per-entity composite risk (Task 13), highest first.
+        try {
+            $rows = DB::all(
+                "SELECT entity_type, entity_key, entity_class,
+                        composite_risk, risk_score, behavior_score, ato_score, insider_score,
+                        peer_outlier, risk_signals, updated_at
+                   FROM ueba_entity_scores WHERE tenant_id = :t
+                  ORDER BY COALESCE(composite_risk, risk_score) DESC LIMIT 200", ['t' => $tid]
+            );
+        } catch (\Throwable $e) { http_response_code(409); echo json_encode(['error' => 'migration_required', 'detail' => 'Run migration 0014']); return; }
+        echo json_encode(['data' => $rows]);
+        return;
+
     case 'peer_groups':
         $rows = DB::all(
             "SELECT group_key, entity_type, member_count, feature_stats, outliers, updated_at
@@ -58,6 +72,7 @@ switch ($action) {
         $out = [];
         try { $out['scored'] = BehaviorScorer::run($tid); } catch (\Throwable $e) { http_response_code(409); echo json_encode(['error' => 'migration_required']); return; }
         try { $out['peer_groups'] = PeerGroup::run($tid); } catch (\Throwable $e) {}
+        try { $out['entity_risk'] = EntityRisk::run($tid); } catch (\Throwable $e) {}
         echo json_encode(['ok' => true] + $out);
         return;
 }

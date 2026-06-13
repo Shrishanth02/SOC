@@ -287,7 +287,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
-| 13 | Risk Engine (unified user/asset/host/campaign) | 🟡 RiskEngine exists |
+| 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
 | 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | 🟡 dashboards exist |
@@ -405,3 +405,12 @@ OWASP LLM Top 10 + ATT&CK + MITRE ATLAS and gated to `category: llm`: prompt inj
 jailbreak (LLM01/T0054), system-prompt disclosure (LLM07), sensitive-data disclosure (LLM06/T1552), insecure
 tool/agent action (LLM08/T0053/T1059). 6 new end-to-end tests (`Task14AiSecurityTest`); suite 123/0/482.
 Rules seeded production, off the ingestion hot path.
+
+### ✅ Task 13 — Risk Engine — COMPLETE (2026-06-13)
+Audit-first: scoring was siloed (`RiskEngine`=login auth, `BehaviorScorer`=behavioral entity risk,
+`ASM\Exposure`=asset exposure, `Intel`=IOC scoring). Added a **unified composite** without a third scoring
+path: `UEBA\EntityRisk` aggregates, per scored entity, behavioral risk + open-alert pressure + ASM exposure +
+threat-intel hits + attack-chain membership into `composite_risk` (max-leaning blend + chain boost), persisted
+on `ueba_entity_scores` (`composite_risk`/`risk_signals`, migration 0014). Worker-recomputed at minute 26 and
+on manual recompute; exposed at `GET /ueba/risk`. 4 new unit tests (`Task13RiskTest`); live run verified;
+suite 127/0/493. Additive migration, off the ingestion hot path.
