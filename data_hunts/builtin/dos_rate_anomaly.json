@@ -1,0 +1,1 @@
+{"name":"DoS / Rate Anomaly","description":"Application-layer denial-of-service and aggressive automation — web-sensor rate findings (abuse.dos / abuse.dos_severe) in the last 24h.","hunt_type":"kql","category":"availability","query_json":{"mode":"kql","q":"action:abuse.dos*","hours":24,"limit":500},"tags":["impact","dos","T1498"]}

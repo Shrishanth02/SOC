@@ -16,6 +16,10 @@ detection:
       - 'web.heartbeat'
       - 'manual.diag'
       - 'debug.sample'
+  filter_dos:
+    action:
+      - 'abuse.dos'
+      - 'abuse.dos_severe'
   filter_covered:
     action|startswith:
       - 'sqli'
@@ -29,7 +33,7 @@ detection:
       - 'bot'
       - 'recon'
       - 'scan'
-  condition: selection and not filter_benign and not filter_covered
+  condition: selection and not filter_benign and not filter_dos and not filter_covered
 fields:
   - src_ip
   - http_url

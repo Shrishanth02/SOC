@@ -1,0 +1,17 @@
+title: Denial of Service / HTTP Request Flood
+id: f1d05a72-9c4e-4b88-a6d1-7e2c3b9a0d51
+status: stable
+description: Sustained high request rate from a single client network (web sensor abuse.dos / abuse.dos_severe), indicating an application-layer denial-of-service or aggressive scraping/brute automation. abuse.dos_severe is the high-volume tier.
+author: Spectranox
+tags:
+  - attack.impact
+  - attack.t1498
+  - attack.t1498.001
+logsource:
+  category: web
+detection:
+  selection:
+    source: web_sensor
+    action|startswith: 'abuse.dos'
+  condition: selection
+level: high
