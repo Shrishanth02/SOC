@@ -264,3 +264,36 @@ A 10-task live-ops roadmap executed task-by-task on the deployed instance:
 
 **Outstanding owner action:** schedule the 1-minute worker cron in hPanel to
 unblock Correlation/UEBA/queue analytics (see PLATFORM_HEALTH_REVIEW.md).
+
+---
+
+## Enterprise SOC/XDR Upgrade (2026-06-13) — 19-task transformation
+Baseline: mature platform (19 modules, 47 tables, 399 detections, 156 routes). Strategy:
+**upgrade-in-place, additive, off the ingestion hot path.** See `GAP_ANALYSIS.md` (per-task
+current state) and `COMPETITOR_ANALYSIS.md`.
+
+| # | Task | Start state |
+|---|---|---|
+| 0 | Analysis + 5 docs (PROJECT_STATE, ROADMAP_STATUS, CHANGELOG, GAP_ANALYSIS, COMPETITOR_ANALYSIS) | 🟢 in progress |
+| 1 | Detection Engine 3.0 (multi-layer + YARA/STIX-TAXII + quality/fatigue) | 🟡 ~70% exists |
+| 2 | OWASP Top 10 coverage (tagging/dashboards) | 🟡 rules exist |
+| 3 | OWASP API Top 10 | 🔴 |
+| 4 | Web Sensor 3.0 (JA3/JA4, decoding, fingerprinting) | 🟡 v3.1 |
+| 5 | UEBA + AI/ML (IsolationForest/DBSCAN/EWMA, impossible travel) | 🟡 exists |
+| 6 | Correlation 3.0 (9-stage attack-stories) | 🟡 engine exists |
+| 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | 🟡 providers exist |
+| 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | 🟡 agent exists |
+| 9 | Cloud Security (AWS/Azure/GCP/K8s) | 🔴 |
+| 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
+| 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
+| 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
+| 13 | Risk Engine (unified user/asset/host/campaign) | 🟡 RiskEngine exists |
+| 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | 🔴 |
+| 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
+| 16 | SOC Metrics (MTTD/MTTR/SLA/exec score) | 🟡 dashboards exist |
+| 17 | MSSP Enhancements (tenant risk/usage/billing) | 🟡 MSSP exists |
+| 18 | Performance & Scale | 🟡 queue/OpenSearch ready |
+| 19 | Final Enterprise Review + 3 reports | 🔴 |
+
+Progress is tracked here and in CHANGELOG.md after each task; every change is additive,
+backward-compatible, and reversible.

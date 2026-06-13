@@ -1,0 +1,79 @@
+# Gap Analysis — Enterprise SOC/XDR Upgrade
+
+_Spectranox · 2026-06-13 · current state vs. the 19-task enterprise mission_
+
+Legend: **✅ Done** (production) · **🟡 Partial** (exists, needs upgrade) · **🔴 Missing** (build new).
+Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot path.**
+
+## Current platform baseline (verified)
+- 19 modules · 47 DB tables · 9 migrations · 156 routes · 399 detection rules (33 production).
+- Detection module (11): `Engine, Correlation, Coverage, DependencyManager, EntityGraph, KillChain, PerformanceScorer, RuleTester, Scoring, ThreatActorTracker, CampaignDetector`.
+- Core security: `RiskEngine, Sigma, AI, Geo, OpenSearch, Queue, Ssrf, SecretScanner, WebAuthn, SessionManager, RateLimit, Audit (HMAC chain)`.
+- Ingestion hot path (`Detection\Engine::processEvent`) = **local-only** (IOC + Sigma + UEBA anomaly), **no external calls** — must stay that way.
+
+## Per-task gap map
+
+### Task 1 — Detection Engine 3.0  → 🟡 ~70% (upgrade)
+- ✅ Sigma (`core/Sigma`, 399 rules), IOC (`IOC/Matcher`), behavioral/anomaly (`UEBA`), statistical (UEBA EWMA), TI (`Intel`), sequence (`KillChain`), campaign (`CampaignDetector`), risk-based (`Scoring`), entity-centric (`EntityGraph`), correlation (`Correlation`).
+- ✅ Rule versioning (`detection_versions`), simulation (`detection_simulations`), testing (`RuleTester`/`detection_tests`), perf/health (`PerformanceScorer`, `perf_score`), ATT&CK coverage (`Coverage`), FP rate (`fp_rate`).
+- 🔴 **YARA**, **STIX/TAXII ingestion**, explicit **multi-layer orchestration labeling**, **detection-quality score**, **alert-fatigue tracking**, **predictive/graph-based** layer.
+
+### Task 2 — OWASP Top 10 (web) → 🟡 (rules exist, no explicit mapping/dashboard)
+- ✅ Injection/XSS/SSRF/path/auth detections in the sensor + Sigma. 🔴 Explicit A01–A10 **tagging, dashboard, coverage report, hunting packs**.
+
+### Task 3 — OWASP API Top 10 → 🔴 (mostly missing)
+- 🔴 BOLA, function-level authz, mass assignment, excessive data exposure, inventory — need **API-specific detections + dashboard**.
+
+### Task 4 — Web Sensor 3.0 → 🟡 (strong v3.1, add fingerprinting/decoding)
+- ✅ 87 rules, stateful brute/cred-stuffing, MITRE-mapped, HMAC-signed. 🔴 **JA3/JA4 TLS**, browser/device fingerprint, multi-stage decode (unicode/base64/obfuscation), GraphQL/NoSQL injection rules, MFA-fatigue, session hijack/fixation, business-logic abuse.
+
+### Task 5 — UEBA + AI/ML → 🟡 (exists, add ML algorithms)
+- ✅ `UEBA/` (Baseline, BehaviorScorer, PeerGroup, Anomaly, AccountTakeover), `ueba_entity_scores`. 🔴 **Isolation Forest, DBSCAN, EWMA explicit, impossible-travel via GeoIP, trust scores, behavioral profiles persistence**.
+
+### Task 6 — Correlation Engine 3.0 → 🟡 (engine exists, dormant)
+- ✅ `Correlation`, `KillChain`, `EntityGraph`, `attack_chains` table. 🔴 Full **9-stage kill-chain attack-stories, threat-actor profiles persisted, risk chains** (engine runs, needs richer patterns + data).
+
+### Task 7 — Threat Intel Platform → 🟡 (providers exist, add feeds)
+- ✅ AbuseIPDB, VirusTotal, GreyNoise, CIRCL, `Enrichment`, `FeedRunner`, `iocs`. 🔴 **OTX, Spamhaus, Emerging Threats, CISA KEV, MISP, STIX/TAXII**, attribution, reputation scoring store.
+
+### Task 8 — Endpoint Security → 🟡 (agent exists, expand detections)
+- ✅ `EDR` module, `agents/endpoint/` (Python), command queue, isolate. 🔴 **LOLBin, Mimikatz, ransomware, process-chain, persistence detections** as rules; Windows/Linux telemetry parsers.
+
+### Task 9 — Cloud Security → 🔴 (mostly missing)
+- 🔴 AWS/Azure/GCP/K8s/container detections — **new CSPM/CIEM detection packs + ingestion**.
+
+### Task 10 — SOAR → 🟡 (playbooks exist, add actions/integrations)
+- ✅ `Playbooks/Engine`, playbook_runs, IOC-block, isolate. 🔴 **Session termination, account disable, Slack/Teams/webhook actions, approval workflows**.
+
+### Task 11 — Threat Hunting → 🟡 (HuntEngine strong)
+- ✅ KQL/Sigma/IOC/Timeline/ATT&CK/Entity hunt. 🔴 **Risk hunting, behavioral hunting packs, saved hunts**.
+
+### Task 12 — ASM 2.0 → 🟡 (ASM module exists)
+- ✅ `ASM/` (6 files), attack-surface graph, exposure scoring. 🔴 **Domain/subdomain/cert discovery, attack-path mapping, vuln correlation**.
+
+### Task 13 — Risk Engine → 🟡 (`core/RiskEngine` exists)
+- ✅ Risk scoring on alerts, tenant risk. 🔴 **Unified user/asset/host/campaign risk fusing detections+UEBA+TI+exposure+criticality**.
+
+### Task 14 — AI Security → 🔴 (new)
+- ✅ `core/AI` (Anthropic copilot). 🔴 **Prompt-injection/jailbreak/RAG-poisoning/MCP-abuse/LLM-exfil detections**.
+
+### Task 15 — Zero Trust Analytics → 🔴 (new)
+- ✅ `SessionManager`, `WebAuthn`, risk scoring. 🔴 **Continuous auth, device/identity/session trust scoring, conditional-access analytics**.
+
+### Task 16 — SOC Metrics & Exec Dashboards → 🟡 (dashboards exist)
+- ✅ Dashboard variants (exec/soc/threat/compliance/mssp). 🔴 **MTTD/MTTR/SLA, analyst+automation metrics, executive security score, board reporting**.
+
+### Task 17 — MSSP Enhancements → 🟡 (MSSP module + multi-tenant)
+- ✅ Tenants, per-tenant branding, fleet, client viewer (operator tenant hidden). 🔴 **Tenant risk scoring, usage/billing metrics, cross-tenant reporting**.
+
+### Task 18 — Performance & Scale → 🟡 (queue/workers/OpenSearch ready)
+- ✅ `Queue` (db/redis/kafka), self-budgeted workers, OpenSearch fallback, multi-tenant isolation. 🔴 **Query/index optimization, ingestion batching, profiling**.
+
+### Task 19 — Final Enterprise Review → 🔴 (do last)
+- 🔴 Security/architecture/detection/scale/MSSP/perf/UX review + 3 reports.
+
+## Execution principle (applies to every task)
+1. **Hot path untouched** — all heavy work (enrichment, ML, correlation, TI feeds) runs in the **worker (cron)**, never inline in `processEvent`.
+2. **Additive migrations only** — new tables/nullable columns, guarded for unmigrated installs; backups + `php -l` per change.
+3. **Upgrade existing modules** — extend `Detection/*`, `UEBA/*`, `Intel/*`; never duplicate.
+4. **Per task:** Impact / Compatibility / Regression / Migration / Rollback, commit, update docs.
