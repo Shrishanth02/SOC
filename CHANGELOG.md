@@ -135,6 +135,12 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   `Dashboard\Metrics` security-posture scorecard (0-100 + A–F grade) blending risk + SLA + responsiveness +
   triage + critical-backlog with a per-factor breakdown. Exec view renders the grade card + metrics row.
   5 new unit tests (`Task16MetricsTest`); live `executive()` verified (100/A); suite **142/0/530**.
+- **Task 11 (Threat Hunting) — COMPLETE:** the 6-mode HuntEngine existed but hunting was ad-hoc. Added a
+  saved-hunt library — `saved_hunts` table (migration 0018), `Hunt\Manager` (packs/save/get/delete/recordRun/
+  seedBuiltins), and 8 curated builtin hunt packs seeded from `data_hunts/builtin/*.json` (T1110/T1059/T1003/
+  T1218, web-injection, cloud-control-plane, failed-auth surge, IOC sweep) — each a one-click run using a real
+  HuntEngine mode. New API `GET /hunt/packs`, `POST /hunt/save`, `POST /hunt/{id}/run` (reuses existing dispatch
+  + records run), `DELETE /hunt/{id}`; hunt view gains a packs row. 2 new unit tests + live verified; suite **144/0/584**.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

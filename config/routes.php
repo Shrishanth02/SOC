@@ -146,6 +146,10 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/playbooks/{id}/deny',   'api/v1/playbooks.php?action=deny');
 
     $r->post('/hunt',                  'api/v1/hunt.php');
+    $r->get('/hunt/packs',             'api/v1/hunt.php?action=packs');
+    $r->post('/hunt/save',             'api/v1/hunt.php?action=save');
+    $r->post('/hunt/{id}/run',         'api/v1/hunt.php?action=run');
+    $r->delete('/hunt/{id}',           'api/v1/hunt.php?action=delete');
     $r->get('/hunt/stream',            'api/v1/hunt.php?action=stream');
 
     // Security Data Lake / search (Task 5)

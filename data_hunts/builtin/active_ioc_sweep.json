@@ -1,0 +1,1 @@
+{"name":"Active IOC Sweep","description":"Sweep recent events against all enabled threat-intel indicators (IPs, domains, hashes).","hunt_type":"ioc","category":"risk","query_json":{"mode":"ioc","hours":168,"limit":500},"tags":["threat-intel","ioc"]}

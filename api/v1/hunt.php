@@ -10,6 +10,7 @@ if (!defined("BASE_PATH")) {
 
 use Spectranox\Core\{Auth, DB, Tenant, Http\Request};
 use Spectranox\Modules\Hunt\HuntEngine;
+use Spectranox\Modules\Hunt\Manager as HuntManager;
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -19,8 +20,36 @@ if (!Auth::check() && !Auth::tryApiAuth()) { http_response_code(401); echo json_
 if (function_exists("session_write_close")) @session_write_close(); // _RELEASE_SESSION_LOCK
 $tid = Tenant::require();
 
-// KQL-lite hunt: field:value, field:value* (wildcard), and free text. Reads 'q' or 'query'.
 $body  = $request->json();
+$apiAction = (string)($_GET['action'] ?? $body['action'] ?? '');
+$packId    = (string)($request->params['id'] ?? $_GET['id'] ?? $body['id'] ?? '');
+
+// ── Saved-hunt library (Task 11) ──
+if ($apiAction === 'packs') {
+    echo json_encode(['data' => HuntManager::packs($tid)]);
+    return;
+}
+if ($apiAction === 'save') {
+    Auth::require('alert.read');
+    $id = HuntManager::save($tid, $body, Auth::user()['id'] ?? null);
+    echo json_encode(['ok' => true, 'id' => $id]);
+    return;
+}
+if ($apiAction === 'delete') {
+    Auth::require('alert.read');
+    echo json_encode(['deleted' => HuntManager::delete($tid, $packId)]);
+    return;
+}
+if ($apiAction === 'run' && $packId !== '') {
+    // Load the saved hunt and execute it through the normal dispatch below.
+    $hunt = HuntManager::get($tid, $packId);
+    if (!$hunt) { http_response_code(404); echo json_encode(['error' => 'hunt_not_found']); return; }
+    $qj = json_decode((string)$hunt['query_json'], true) ?: [];
+    $body = array_merge($body, $qj);
+    HuntManager::recordRun($packId);
+}
+
+// KQL-lite hunt: field:value, field:value* (wildcard), and free text. Reads 'q' or 'query'.
 $query = (string)($body['q'] ?? $body['query'] ?? $_GET['q'] ?? '');
 $limit = max(1, min(1000, (int)($body['limit'] ?? $_GET['limit'] ?? 300)));
 $win   = (int)($body['window'] ?? $_GET['window'] ?? 0);

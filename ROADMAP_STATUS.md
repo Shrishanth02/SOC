@@ -285,7 +285,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | ✅ COMPLETE |
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | ✅ COMPLETE |
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | ✅ COMPLETE |
-| 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
+| 11 | Threat Hunting (risk/behavioral/saved) | ✅ COMPLETE |
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | ✅ COMPLETE |
 | 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
@@ -450,3 +450,12 @@ The exec dashboard already had case MTTR + SLA compliance. Extended `DashboardSe
 moved beyond `open`), plus a new pure `Dashboard\Metrics` **security-posture scorecard** (0-100 + A–F grade)
 blending risk + SLA + responsiveness + triage + critical-backlog with a per-factor breakdown. The exec view
 renders the grade card + a metrics row. 5 new unit tests; live `executive()` verified (100/A). Suite 142/0/530.
+
+### ✅ Task 11 — Threat Hunting — COMPLETE (2026-06-13)
+The 6-mode HuntEngine already existed but hunting was purely ad-hoc (no persistence). Added a saved-hunt
+library: `saved_hunts` table (migration 0018), `Hunt\Manager` (packs/save/get/delete/recordRun/seedBuiltins),
+and 8 curated builtin hunt packs seeded from `data_hunts/builtin/*.json` (brute-force/T1110, command-exec/T1059,
+cred-dumping/T1003, LOLBin/T1218, web-injection, cloud-control-plane, failed-auth surge, IOC sweep) — each a
+one-click run using a real HuntEngine mode. New API `GET /hunt/packs`, `POST /hunt/save`, `POST /hunt/{id}/run`
+(reuses the existing dispatch + records the run), `DELETE /hunt/{id}`; hunt view shows a packs row. 2 new tests
++ live verified; suite 144/0/584. Additive table, off the ingestion hot path.

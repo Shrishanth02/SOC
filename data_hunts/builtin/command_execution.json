@@ -1,0 +1,1 @@
+{"name":"Command & Script Execution","description":"Command and scripting interpreter abuse — shells, PowerShell, LOLBins (MITRE T1059).","hunt_type":"attack","category":"mitre","query_json":{"mode":"attack","value":"T1059","hours":168,"limit":300},"tags":["execution","T1059"]}

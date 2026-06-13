@@ -60,6 +60,17 @@ ob_start();
         <button @click="query = ex.q; search()" class="text-[11px] px-2.5 py-1 bg-slate-800 hover:bg-cyan-500/15 hover:text-cyan-300 border border-slate-700 hover:border-cyan-500/30 rounded-full text-slate-400 transition" x-text="ex.label"></button>
       </template>
     </div>
+
+    <div class="flex flex-wrap items-center gap-2" x-show="(packs||[]).length">
+      <span class="text-[10px] uppercase tracking-widest text-slate-600">Hunt packs:</span>
+      <template x-for="p in (packs||[])" :key="p.id">
+        <button @click="runPack(p)" :title="p.description"
+                class="text-[11px] px-2.5 py-1 bg-fuchsia-500/10 hover:bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/30 rounded-full transition inline-flex items-center gap-1">
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
+          <span x-text="p.name"></span>
+        </button>
+      </template>
+    </div>
   </div>
 
   <!-- Entity hunt summary -->
@@ -144,7 +155,24 @@ function hunt() {
       { label:'Brute force',     q:'action:auth*' },
       { label:'Critical only',   q:'severity:CRITICAL' },
     ],
-    init() {},
+    packs: [],
+    async init() {
+      try { const r = await fetch('/api/v1/hunt/packs', { credentials:'same-origin' }); if (r.ok) { const j = await r.json(); this.packs = j.data || []; } } catch (e) {}
+    },
+    async runPack(p) {
+      // Reflect the pack in the UI, then execute it server-side (records the run).
+      this.mode = p.hunt_type; this.searched = true; this.entitySummary = null;
+      const qj = (typeof p.query_json === 'string') ? (JSON.parse(p.query_json || '{}')) : (p.query_json || {});
+      if (qj.q) this.query = qj.q; else if (qj.value) this.query = qj.value;
+      this.running = true;
+      try {
+        const r = await fetch('/api/v1/hunt/' + p.id + '/run', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body:'{}' });
+        const j = r.ok ? await r.json() : { data: [], error: 'http_' + r.status };
+        if (this.mode === 'entity') { this.entitySummary = j; this.results = []; }
+        else { this.results = j.data || []; }
+      } catch (e) { this.results = []; }
+      this.running = false;
+    },
     async search() {
       this.running = true; this.searched = true; this.entitySummary = null;
       let hours, customFrom = null, customTo = null;

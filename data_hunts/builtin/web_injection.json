@@ -1,0 +1,1 @@
+{"name":"Web Injection Activity","description":"SQL injection attempts against web-facing apps in the last week.","hunt_type":"kql","category":"web","query_json":{"mode":"kql","q":"category:web action:sqli*","hours":168,"limit":300},"tags":["web","injection","A03"]}

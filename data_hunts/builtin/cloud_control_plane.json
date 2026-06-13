@@ -1,0 +1,1 @@
+{"name":"Cloud Control-Plane Risk","description":"High-severity cloud control-plane activity (IAM changes, logging tampering, root usage).","hunt_type":"kql","category":"cloud","query_json":{"mode":"kql","q":"category:cloud severity:HIGH","hours":168,"limit":300},"tags":["cloud","control-plane"]}

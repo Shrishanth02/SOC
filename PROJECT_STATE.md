@@ -76,7 +76,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 16 — SOC Metrics / Exec Dashboards** — added MTTD/alert-MTTR/triage-rate +
   `Dashboard\Metrics` posture scorecard (0-100, A–F) to the exec dashboard + UI grade card.
   `Task16MetricsTest` (5). Suite 142/0/530.
-- ▶ **Remaining: Task 11 (Threat Hunting), 15 (Zero Trust), 18 (Perf/Scale), 19 (Final review).**
+- ✅ **Task 11 — Threat Hunting** — saved-hunt library: `saved_hunts` (migration 0018),
+  `Hunt\Manager`, 8 builtin packs (`data_hunts/builtin`), API `/hunt/packs|save|{id}/run|{id}`,
+  view packs row. `Task11HuntPacksTest` (2). Suite 144/0/584.
+- ▶ **Remaining: Task 15 (Zero Trust Analytics), 18 (Perf/Scale), 19 (Final review).**
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

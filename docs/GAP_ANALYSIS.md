@@ -74,8 +74,11 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 - ✅ **NEW — human approval gates for destructive steps:** a step opting in with `requires_approval: true` pauses the run (`status=awaiting_approval`) until an authorized analyst approves; `Engine` resumes from the awaiting step (resume-safe via `steps_state`) on approve, or cancels on deny. Backward-compatible (existing playbooks without the flag run unchanged). New API: `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny` (perm `playbook.run`, tenant-scoped). Migrations 0015/0016 add `awaiting_step`/`approved_at` (reused existing `approval_state`/`approved_by`).
 - 2 new unit tests (`Task10SoarTest`, pure gate logic) + live end-to-end flow verified (pause→approve→resume→succeeded; deny→cancelled). Suite 129/0/497. Off the ingestion hot path.
 
-### Task 11 — Threat Hunting → 🟡 (HuntEngine strong)
-- ✅ KQL/Sigma/IOC/Timeline/ATT&CK/Entity hunt. 🔴 **Risk hunting, behavioral hunting packs, saved hunts**.
+### Task 11 — Threat Hunting → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** `Hunt\HuntEngine` 6-mode hunting (KQL-lite/Sigma/IOC/Timeline/ATT&CK/Entity) over events+alerts, KQL parser, AI NL-hunt assistant, CSV export. Gap = no persistence (purely ad-hoc).
+- ✅ **NEW — saved hunts + curated packs:** `saved_hunts` table (migration 0018; builtin global + tenant-scoped), `Hunt\Manager` (packs/save/get/delete/recordRun/seedBuiltins). 8 builtin hunt packs seeded from `data_hunts/builtin/*.json` (same pattern as detections/playbooks): Brute-Force (T1110), Command Execution (T1059), Credential Dumping (T1003), LOLBin Proxy (T1218), Web Injection, Cloud Control-Plane Risk, Failed-Auth Surge, Active IOC Sweep — each a one-click run using a real HuntEngine mode.
+- ✅ **API + UI:** `GET /hunt/packs`, `POST /hunt/save`, `POST /hunt/{id}/run` (reuses the existing mode dispatch + records the run), `DELETE /hunt/{id}`; hunt view shows a one-click "Hunt packs" row.
+- 2 new unit tests (`Task11HuntPacksTest`, 54 assertions validating every pack is runnable) + live verified (8 packs, attack pack executes, re-seed idempotent). Suite 144/0/584. Off the ingestion hot path.
 
 ### Task 12 — ASM 2.0 → ✅ COMPLETE (2026-06-13)
 - ✅ **VERIFIED already implemented:** `ASM\Exposure` (per-asset score w/ port-risk weighting, worker min 45), `ASM\VulnManager`, `ASM\AttackSurface` (org→asset→port→vuln graph), `ASM\Nmap`/`Shodan`/`Censys` ingestion; `assets`/`vulnerabilities` tables.

@@ -190,6 +190,10 @@ foreach ($builtinFeeds as [$fname, $fprovider, $furl, $fformat, $frefresh]) {
 }
 echo "  + seeded $feedSeeded built-in threat-intel feeds\n";
 
+// ---- Built-in threat-hunt packs ----
+$huntSeeded = \Spectranox\Modules\Hunt\Manager::seedBuiltins(BASE_PATH . '/data_hunts/builtin');
+echo "  + seeded $huntSeeded built-in hunt packs\n";
+
 // ---- Notification channel from .env ----
 if (env('SLACK_WEBHOOK', '')) {
     $exists = DB::value("SELECT id FROM notification_channels WHERE tenant_id=:t AND type='slack'", ['t' => $tenantId]);

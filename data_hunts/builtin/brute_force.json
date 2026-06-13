@@ -1,0 +1,1 @@
+{"name":"Brute Force & Credential Attacks","description":"Authentication brute-force, password spraying and credential stuffing across all sources (MITRE T1110).","hunt_type":"attack","category":"identity","query_json":{"mode":"attack","value":"T1110","hours":720,"limit":300},"tags":["credential-access","T1110","identity"]}

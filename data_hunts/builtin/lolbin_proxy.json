@@ -1,0 +1,1 @@
+{"name":"LOLBin Proxy Execution","description":"Signed-binary proxy execution (rundll32/regsvr32/mshta/wmic) used to bypass app control (MITRE T1218).","hunt_type":"attack","category":"mitre","query_json":{"mode":"attack","value":"T1218","hours":168,"limit":300},"tags":["defense-evasion","T1218"]}

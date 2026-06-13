@@ -1,0 +1,1 @@
+{"name":"Failed Authentication Surge","description":"All failed authentication events in the last 24h — pivot for account attacks.","hunt_type":"kql","category":"identity","query_json":{"mode":"kql","q":"category:authentication outcome:failure","hours":24,"limit":500},"tags":["identity","authentication"]}
