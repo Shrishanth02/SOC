@@ -2,7 +2,11 @@
 use Spectranox\Core\{Auth, DB, Tenant}; Auth::requireAuth(); Auth::require('admin.tenants');
 $pageTitle = 'Clients';
 $selfTid = Tenant::current();
-$tenants = DB::all("SELECT id, slug, name, tier, status, created_at FROM tenants ORDER BY created_at DESC");
+// The operator's own (platform) tenant is infrastructure, not a client — hide it
+// from the Clients list. Use the logged-in user's HOME tenant so it stays hidden
+// even when a super_admin switches into a client's context.
+$homeTid = Auth::user()['tenant_id'] ?? $selfTid;
+$tenants = DB::all("SELECT id, slug, name, tier, status, created_at FROM tenants WHERE id <> :h ORDER BY created_at DESC", ['h' => (string)$homeTid]);
 foreach ($tenants as &$t) {
     $t['key_count']   = (int)DB::value("SELECT COUNT(*) FROM api_keys WHERE tenant_id = :t", ['t' => $t['id']]);
     $t['open_alerts'] = (int)DB::value("SELECT COUNT(*) FROM alerts   WHERE tenant_id = :t AND status = 'open'", ['t' => $t['id']]);
