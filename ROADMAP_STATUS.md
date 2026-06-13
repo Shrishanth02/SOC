@@ -283,7 +283,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 6 | Correlation 3.0 (9-stage attack-stories) | ✅ COMPLETE |
 | 7 | Threat Intel (OTX/Spamhaus/ET/KEV/MISP/STIX-TAXII) | ✅ COMPLETE |
 | 8 | Endpoint Security (LOLBin/Mimikatz/ransomware packs) | ✅ COMPLETE |
-| 9 | Cloud Security (AWS/Azure/GCP/K8s) | 🔴 |
+| 9 | Cloud Security (AWS/Azure/GCP/K8s) | ✅ COMPLETE |
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | 🟡 playbooks exist |
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
 | 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
@@ -385,3 +385,14 @@ scheduled-task persistence (T1053.005), defense-evasion / disable-tools / clear-
 `N of them` (only `any/all of`), silently disabling every rule using it — including the production
 `credential_dump_lsass` and `lateral_psexec`, which now fire again. 6 new unit tests (`Task8EndpointTest`,
 incl. quantifier regression guard); suite 107/0/443. Rules seeded as production; off the ingestion hot path.
+
+### ✅ Task 9 — Cloud Security — COMPLETE (2026-06-13)
+Cloud log ingestion already existed (`Integrations\Normalizer`: CloudTrail/Azure/GCP/M365 + EDR/identity/
+firewall) feeding the `events` schema; the Sigma engine matches nested cloud fields via dotted paths into
+`events.raw`. Gap = zero cloud rules + no K8s. Extended the Normalizer in place with a **`k8s_audit`** adapter
+and added **9 cloud detection packs** (Sigma content, single `Detection\Engine`): AWS root usage, console login
+without MFA, IAM priv-esc, logging/GuardDuty disabled, S3 public exposure, security-group open to 0.0.0.0/0;
+GCP IAM owner/editor grant; Azure risky/legacy sign-in; Kubernetes pod exec/attach. **Engine fix:**
+`Sigma::haystackContains` now uses `JSON_UNESCAPED_SLASHES` so bare-string selectors with `/` (CIDRs, GCP
+roles, URLs) match. 9 new end-to-end tests (`Task9CloudTest`, Normalizer→rule); suite 117/0/469. Rules seeded
+production, off the ingestion hot path.

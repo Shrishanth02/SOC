@@ -1,0 +1,15 @@
+title: AWS Defense Evasion — Logging / GuardDuty Disabled
+id: 4d34fa13-6e84-4ac5-9297-3f5d0b4e2a43
+status: stable
+description: Tampering with AWS audit and threat-detection controls — stopping/deleting CloudTrail, removing flow logs, disabling GuardDuty/SecurityHub, or stopping the Config recorder. Classic pre-attack blinding of the cloud control plane.
+author: Spectranox
+tags:
+  - attack.defense_evasion
+  - attack.t1562.008
+logsource:
+  category: cloud
+detection:
+  selection:
+    action|re|i: ^(StopLogging|DeleteTrail|UpdateTrail|DeleteFlowLogs|PutEventSelectors|DeleteDetector|UpdateDetector|DisableSecurityHub|DeleteMembers|StopMonitoringMembers|StopConfigurationRecorder|DeleteConfigurationRecorder|DeleteConfigRule)$
+  condition: selection
+level: high

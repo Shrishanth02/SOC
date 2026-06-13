@@ -1,0 +1,18 @@
+title: GCP IAM Owner/Editor Grant
+id: 7a67cd46-9b17-4df8-85ca-6c8a3e7b5d76
+status: stable
+description: A GCP SetIamPolicy call that grants a primitive owner or editor role — broad, dangerous privilege grants frequently used for escalation or persistence on the project.
+author: Spectranox
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098
+logsource:
+  category: cloud
+detection:
+  method:
+    action|contains: SetIamPolicy
+  role_owner: roles/owner
+  role_editor: roles/editor
+  condition: method and (role_owner or role_editor)
+level: high

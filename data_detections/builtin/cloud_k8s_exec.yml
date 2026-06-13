@@ -1,0 +1,17 @@
+title: Kubernetes Exec / Attach Into Pod
+id: 9c89ef68-bd39-4fba-87ec-8e0c5a9d7f98
+status: stable
+description: A Kubernetes API request to exec or attach into a running pod (pods/exec, pods/attach) — interactive access to a container, frequently used for hands-on-keyboard activity, debugging backdoors, or lateral movement inside the cluster.
+author: Spectranox
+tags:
+  - attack.execution
+  - attack.lateral_movement
+  - attack.t1609
+  - attack.t1610
+logsource:
+  category: cloud
+detection:
+  exec_sub:
+    objectRef.subresource|re|i: ^(exec|attach)$
+  condition: exec_sub
+level: high

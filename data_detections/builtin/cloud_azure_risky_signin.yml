@@ -1,0 +1,19 @@
+title: Azure AD Risky Sign-In
+id: 8b78de57-ac28-4ea9-96db-7d9b4f8c6e87
+status: stable
+description: An Azure AD sign-in that Identity Protection flagged as risky (atRisk / high aggregated risk) or that used legacy/basic authentication. Strong indicator of account compromise or token theft.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1078.004
+logsource:
+  category: authentication
+detection:
+  risk_state:
+    riskState: atRisk
+  risk_level:
+    riskLevelAggregated|re|i: (high|medium)
+  legacy_auth:
+    clientAppUsed|re|i: (IMAP|POP|SMTP|MAPI|Other clients|Exchange ActiveSync)
+  condition: 1 of them
+level: high

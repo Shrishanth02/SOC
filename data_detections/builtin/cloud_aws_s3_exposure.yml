@@ -1,0 +1,16 @@
+title: AWS S3 Public-Exposure Change
+id: 5e45ab24-7f95-4bd6-93a8-4a6e1c5f3b54
+status: stable
+description: A change to S3 bucket access posture — modifying bucket policy/ACL or removing the public-access block — which can expose data publicly (data exfiltration / collection from cloud storage).
+author: Spectranox
+tags:
+  - attack.exfiltration
+  - attack.collection
+  - attack.t1530
+logsource:
+  category: cloud
+detection:
+  risky_action:
+    action|re|i: ^(PutBucketPolicy|PutBucketAcl|PutObjectAcl|DeleteBucketPolicy|PutBucketPublicAccessBlock|DeletePublicAccessBlock|PutAccountPublicAccessBlock)$
+  condition: risky_action
+level: medium

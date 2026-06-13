@@ -18,7 +18,7 @@ final class Normalizer
     /** @return array<int,string> supported vendor ids */
     public static function vendors(): array
     {
-        return ['aws_cloudtrail', 'azure_signin', 'gcp_audit', 'm365', 'defender',
+        return ['aws_cloudtrail', 'azure_signin', 'gcp_audit', 'm365', 'k8s_audit', 'defender',
                 'crowdstrike', 'okta', 'duo', 'palo_alto', 'fortinet', 'checkpoint', 'cisco_asa'];
     }
 
@@ -31,6 +31,7 @@ final class Normalizer
             'azure_signin'   => self::azureSignin($r),
             'gcp_audit'      => self::gcpAudit($r),
             'm365'           => self::m365($r),
+            'k8s_audit'      => self::k8sAudit($r),
             'defender'       => self::defender($r),
             'crowdstrike'    => self::crowdstrike($r),
             'okta'           => self::okta($r),
@@ -102,6 +103,26 @@ final class Normalizer
             'user_name'   => $r['UserId'] ?? null,
             'outcome'     => strtolower((string)($r['ResultStatus'] ?? '')) === 'success' ? 'success' : 'unknown',
             'message'     => $r['Workload'] ?? 'Microsoft 365',
+        ];
+    }
+
+    private static function k8sAudit(array $r): array
+    {
+        $obj  = $r['objectRef'] ?? [];
+        $verb = $r['verb'] ?? null;
+        $res  = $obj['resource'] ?? null;
+        $sub  = $obj['subresource'] ?? null;
+        $code = $r['responseStatus']['code'] ?? null;
+        $act  = $verb !== null ? $verb . ($sub ? ":$sub" : ($res ? ":$res" : '')) : null;
+        return [
+            'occurred_at' => $r['requestReceivedTimestamp'] ?? ($r['stageTimestamp'] ?? null),
+            'category'    => 'cloud',
+            'action'      => $act,
+            'src_ip'      => $r['sourceIPs'][0] ?? null,
+            'user_name'   => $r['user']['username'] ?? null,
+            'outcome'     => ($code !== null && (int)$code >= 400) ? 'failure' : 'success',
+            'message'     => trim('k8s ' . ($verb ?? '') . ' ' . ($res ?? '') . ($sub ? "/$sub" : '')
+                                  . (isset($obj['namespace']) ? " ns={$obj['namespace']}" : '')),
         ];
     }
 

@@ -85,6 +85,14 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   `core/Sigma::evalCondition` did not understand `1 of them` / `N of them` (only `any/all of`), silently
   disabling every rule using it — including the production `credential_dump_lsass` and `lateral_psexec`, which
   now fire again. 6 new unit tests (`Task8EndpointTest`); suite **107/0/443**. Rules seeded production, off the hot path.
+- **Task 9 (Cloud Security) — COMPLETE:** cloud ingestion already existed (`Integrations\Normalizer`:
+  CloudTrail/Azure/GCP/M365); gap = no cloud rules + no K8s. Extended the Normalizer in place with a
+  `k8s_audit` adapter and added 9 cloud detection packs (single `Detection\Engine`): AWS root usage / console
+  login w/o MFA / IAM priv-esc (T1098) / logging-GuardDuty disabled (T1562.008) / S3 exposure (T1530) /
+  security-group open to 0.0.0.0/0 (T1190); GCP IAM owner grant; Azure risky sign-in; K8s pod exec
+  (T1609/T1610). **Engine fix:** `Sigma::haystackContains` now uses `JSON_UNESCAPED_SLASHES` so bare-string
+  selectors containing `/` (CIDRs, GCP roles, URLs) match. 9 new end-to-end tests (`Task9CloudTest`); suite
+  **117/0/469**. Rules seeded production, off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

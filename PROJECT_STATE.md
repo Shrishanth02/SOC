@@ -52,7 +52,12 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
   credential dumping, Linux reverse shell). Root-cause engine fix: `core/Sigma::evalCondition`
   now supports `1 of them`/`N of them` (was only any/all) — revived dead production rules
   `credential_dump_lsass` + `lateral_psexec`. `Task8EndpointTest` (6). Suite 107/0/443.
-- ▶ **Next: Task 9 — Cloud Security Platform** (AWS/Azure/GCP/K8s detections + posture).
+- ✅ **Task 9 — Cloud Security** — extended `Integrations\Normalizer` with a `k8s_audit`
+  adapter + 9 cloud Sigma packs (AWS root/MFA/IAM/logging/S3/SG, GCP IAM, Azure risky sign-in,
+  K8s pod exec) through the single Detection\Engine. Engine fix: `Sigma::haystackContains`
+  uses JSON_UNESCAPED_SLASHES (CIDR/role/URL substring matching). `Task9CloudTest` (9). Suite 117/0/469.
+- ▶ **Next (per priority): Task 14 — AI Security Module** (prompt-injection/jailbreak/RAG/MCP),
+  then Risk Engine, SOAR, ASM, MSSP, Exec Dashboards.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE
 **ALL ROADMAP TASKS COMPLETE (application-side).** Tasks 1–11, 13–19 done

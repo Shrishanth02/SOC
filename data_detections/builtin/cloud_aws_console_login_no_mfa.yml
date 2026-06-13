@@ -1,0 +1,17 @@
+title: AWS Console Login Without MFA
+id: 2b12d8f1-4c62-4ea3-8075-1d3b8f2c0e21
+status: stable
+description: A successful AWS console sign-in where multi-factor authentication was not used. Indicates a weakly-protected identity or an attacker logging in with stolen static credentials.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1078.004
+logsource:
+  category: cloud
+detection:
+  selection:
+    action: ConsoleLogin
+    responseElements.ConsoleLogin: Success
+    additionalEventData.MFAUsed: 'No'
+  condition: selection
+level: medium

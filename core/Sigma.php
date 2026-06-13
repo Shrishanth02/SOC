@@ -80,7 +80,9 @@ final class Sigma
 
     private static function haystackContains(array $event, string $needle): bool
     {
-        $hay = json_encode($event);
+        // Don't escape slashes — otherwise needles containing "/" (paths, URLs,
+        // CIDRs like 0.0.0.0/0, GCP roles like roles/owner) never match.
+        $hay = json_encode($event, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         return $hay !== false && stripos($hay, $needle) !== false;
     }
 

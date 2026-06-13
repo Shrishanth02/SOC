@@ -1,0 +1,16 @@
+title: AWS IAM Privilege Escalation Action
+id: 3c23e902-5d73-4fb4-9186-2e4c9a3d1f32
+status: stable
+description: An IAM API call commonly used to escalate privileges or establish persistence — attaching admin policies, creating access keys/login profiles, adding users to groups, or rewriting role trust policies.
+author: Spectranox
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098
+logsource:
+  category: cloud
+detection:
+  selection:
+    action|re|i: ^(AttachUserPolicy|AttachRolePolicy|AttachGroupPolicy|PutUserPolicy|PutRolePolicy|CreateAccessKey|CreatePolicyVersion|SetDefaultPolicyVersion|UpdateAssumeRolePolicy|AddUserToGroup|CreateLoginProfile|UpdateLoginProfile|CreateUser)$
+  condition: selection
+level: high

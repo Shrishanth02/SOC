@@ -1,0 +1,16 @@
+title: AWS Root Account Activity
+id: 1a01c7e0-3b51-4d92-9f64-0c2a7e1b9d10
+status: stable
+description: Any API or console action performed by the AWS account root identity. Root usage should be rare and is a CIS AWS Foundations violation; attacker use of root grants unrestricted access.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.privilege_escalation
+  - attack.t1078.004
+logsource:
+  category: cloud
+detection:
+  selection:
+    userIdentity.type: Root
+  condition: selection
+level: high

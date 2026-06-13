@@ -8,7 +8,7 @@ hunting all work uniformly regardless of vendor.
 
 | Domain | Vendors |
 |--------|---------|
-| Cloud | `aws_cloudtrail`, `azure_signin`, `gcp_audit`, `m365` |
+| Cloud | `aws_cloudtrail`, `azure_signin`, `gcp_audit`, `m365`, `k8s_audit` |
 | EDR | `defender`, `crowdstrike` |
 | Identity | `okta`, `duo` |
 | Network / firewall | `palo_alto`, `fortinet`, `checkpoint`, `cisco_asa` |

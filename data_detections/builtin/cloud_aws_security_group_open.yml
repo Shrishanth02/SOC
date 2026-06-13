@@ -1,0 +1,17 @@
+title: AWS Security Group Opened to the Internet
+id: 6f56bc35-8a06-4ce7-94b9-5b7f2d6a4c65
+status: stable
+description: A security-group ingress rule was authorized with an all-IPv4 (0.0.0.0/0) or all-IPv6 (::/0) source, exposing services to the internet. Common misconfiguration and a frequent foothold.
+author: Spectranox
+tags:
+  - attack.initial_access
+  - attack.t1190
+logsource:
+  category: cloud
+detection:
+  action_sel:
+    action|re|i: ^(AuthorizeSecurityGroupIngress|ModifySecurityGroupRules)$
+  open_v4: '0.0.0.0/0'
+  open_v6: '::/0'
+  condition: action_sel and (open_v4 or open_v6)
+level: medium
