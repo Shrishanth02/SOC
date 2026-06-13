@@ -174,6 +174,8 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->get('/assets',                 'api/v1/assets.php');
     // ASM (Task 11) — literals before {id}
     $r->get('/assets/attack-surface',  'api/v1/assets.php?action=attack_surface');
+    $r->get('/assets/certificates',    'api/v1/assets.php?action=certificates');
+    $r->post('/assets/scan-certs',     'api/v1/assets.php?action=scan_certs');
     $r->post('/assets/exposure',       'api/v1/assets.php?action=exposure');
     $r->post('/assets/import-scan',    'api/v1/assets.php?action=import_scan');
     $r->get('/assets/{id}',            'api/v1/assets.php?action=show');

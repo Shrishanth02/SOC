@@ -77,8 +77,10 @@ Guiding rule: **upgrade in place, no duplicates, additive, off the ingestion hot
 ### Task 11 — Threat Hunting → 🟡 (HuntEngine strong)
 - ✅ KQL/Sigma/IOC/Timeline/ATT&CK/Entity hunt. 🔴 **Risk hunting, behavioral hunting packs, saved hunts**.
 
-### Task 12 — ASM 2.0 → 🟡 (ASM module exists)
-- ✅ `ASM/` (6 files), attack-surface graph, exposure scoring. 🔴 **Domain/subdomain/cert discovery, attack-path mapping, vuln correlation**.
+### Task 12 — ASM 2.0 → ✅ COMPLETE (2026-06-13)
+- ✅ **VERIFIED already implemented:** `ASM\Exposure` (per-asset score w/ port-risk weighting, worker min 45), `ASM\VulnManager`, `ASM\AttackSurface` (org→asset→port→vuln graph), `ASM\Nmap`/`Shodan`/`Censys` ingestion; `assets`/`vulnerabilities` tables.
+- ✅ **NEW — TLS certificate inventory + expiry monitoring + subdomain discovery:** `ASM\Certificates` fetches each external-facing asset's leaf cert over a guarded TLS handshake (`Ssrf::isPrivateIp` gate; worker min 47) and records issuer/subject/SANs/validity into the new `asm_certificates` table (migration 0017). Classifies `valid`/`expiring`(≤30d)/`expired`/`self_signed`/`unreachable`. The cert's **SANs double as passive subdomain discovery**. Pure `parseCert`/`daysToExpiry`/`classify` are unit-tested; live fetch verified against real hosts (Let's Encrypt, Google Trust Services). New API `GET /assets/certificates`, `POST /assets/scan-certs`.
+- 4 new unit tests (`Task12AsmCertTest`); suite 133/0/510. Off the ingestion hot path.
 
 ### Task 13 — Risk Engine → ✅ COMPLETE (2026-06-13)
 - ✅ **VERIFIED division of labor (no parallel scorer):** `core/RiskEngine` = login/auth risk only (GeoIP, impossible-travel → `login_history`); `UEBA\BehaviorScorer` = behavioral entity risk (IsolationForest+ATO+insider) → `ueba_entity_scores`; `ASM\Exposure` = per-asset exposure; `Intel` = IOC scoring. These were siloed.

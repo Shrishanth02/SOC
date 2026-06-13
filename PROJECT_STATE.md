@@ -67,7 +67,10 @@ backward-compatible, off the ingestion hot path. See `ROADMAP_STATUS.md`
 - ✅ **Task 10 — SOAR** — added human approval gates to the existing `Playbooks\Engine`
   (`requires_approval: true` → pause/resume; `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`;
   migrations 0015/0016). 21 existing actions verified. `Task10SoarTest` (2) + live flow. Suite 129/0/497.
-- ▶ **Next (per priority): Task 12 — ASM 2.0**, then MSSP (17), Exec Dashboards (16);
+- ✅ **Task 12 — ASM 2.0** — `ASM\Certificates`: TLS cert inventory + expiry monitoring +
+  SAN-based subdomain discovery (guarded TLS fetch, `asm_certificates` migration 0017, worker
+  minute 47, `GET /assets/certificates`). `Task12AsmCertTest` (4). Suite 133/0/510.
+- ▶ **Next (per priority): Task 17 — MSSP Enhancements**, then Exec Dashboards (16);
   then 11, 15, 18, 19.
 
 ### Prior baseline (tasks.txt roadmap) — COMPLETE

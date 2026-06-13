@@ -104,6 +104,17 @@ try {
             $stats['exposure_scored'] = $exp;
         } catch (\Throwable $e) { Logger::warn('exposure_recompute_failed', ['err' => $e->getMessage()]); }
     }
+    // ASM 2.0: TLS certificate inventory + expiry monitoring (Task 12), minute 47.
+    if ($minute === 47 && !expired($deadline)) {
+        try {
+            $certs = 0;
+            foreach (DB::all("SELECT id FROM tenants WHERE status='active'") as $t) {
+                $certs += \Spectranox\Modules\ASM\Certificates::recomputeAll($t['id']);
+                if (expired($deadline)) break;
+            }
+            $stats['certs_scanned'] = $certs;
+        } catch (\Throwable $e) { Logger::warn('cert_scan_failed', ['err' => $e->getMessage()]); }
+    }
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();
     }

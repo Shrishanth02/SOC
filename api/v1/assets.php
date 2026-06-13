@@ -9,7 +9,7 @@ if (!defined("BASE_PATH")) {
 use Spectranox\Core\{Auth, DB, Tenant, Csrf, Geo, Http\Request};
 use Spectranox\Modules\Assets\Manager as Assets;
 use Spectranox\Modules\EDR\CommandQueue;
-use Spectranox\Modules\ASM\{VulnManager, Exposure, AttackSurface, Nmap};
+use Spectranox\Modules\ASM\{VulnManager, Exposure, AttackSurface, Nmap, Certificates};
 
 /** @var Request $request */
 $request = $GLOBALS['request'] ?? Request::fromGlobals();
@@ -138,6 +138,25 @@ switch ($action) {
 
     case 'attack_surface':
         echo json_encode(AttackSurface::graph($tid));
+        return;
+
+    case 'certificates':
+        // TLS certificate inventory (expiry-soonest first).
+        try {
+            $rows = DB::all(
+                "SELECT host, port, subject_cn, issuer, sans, valid_to, days_to_expiry, self_signed, status, last_checked_at
+                   FROM asm_certificates WHERE tenant_id = :t
+                  ORDER BY (status='expired') DESC, (status='expiring') DESC, days_to_expiry ASC LIMIT 500",
+                ['t' => $tid]
+            );
+        } catch (\Throwable $e) { http_response_code(409); echo json_encode(['error' => 'migration_required', 'detail' => 'Run migration 0017']); return; }
+        echo json_encode(['data' => $rows]);
+        return;
+
+    case 'scan_certs':
+        Auth::require('agent.command');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        echo json_encode(['ok' => true, 'scanned' => Certificates::recomputeAll($tid)]);
         return;
 
     case 'import_scan':

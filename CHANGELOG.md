@@ -115,6 +115,13 @@ Format loosely follows Keep a Changelog. Dates are absolute.
   (resume-safe via `steps_state`) or cancels on deny. Opt-in → existing playbooks unchanged. New API
   `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`; migrations 0015/0016 add `awaiting_step`/
   `approved_at`. 2 new unit tests + live pause→approve→resume / deny→cancel verified; suite **129/0/497**.
+- **Task 12 (ASM 2.0) — COMPLETE:** ASM already had exposure scoring + vuln inventory + attack-surface graph
+  + Nmap/Shodan/Censys. Added the missing **TLS certificate inventory + expiry monitoring + subdomain
+  discovery** via one mechanism: `ASM\Certificates` fetches each external-facing asset's leaf cert over a
+  guarded TLS handshake (`Ssrf::isPrivateIp` gate, worker minute 47) into the new `asm_certificates` table
+  (migration 0017), classifying valid/expiring(≤30d)/expired/self_signed/unreachable; the cert SANs double as
+  passive subdomain discovery. New API `GET /assets/certificates`, `POST /assets/scan-certs`. 4 new unit tests
+  + live fetch verified (Let's Encrypt, Google Trust Services); suite **133/0/510**. Off the ingestion hot path.
 
 ### 2026-06-12 — Post-deployment operations (live tuning / fixes / audits)
 - **Cron is LIVE:** after switching to absolute-path hPanel commands

@@ -286,7 +286,7 @@ current state) and `COMPETITOR_ANALYSIS.md`.
 | 9 | Cloud Security (AWS/Azure/GCP/K8s) | ✅ COMPLETE |
 | 10 | SOAR (terminate/disable/Slack/Teams/approvals) | ✅ COMPLETE |
 | 11 | Threat Hunting (risk/behavioral/saved) | 🟡 strong |
-| 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | 🟡 ASM exists |
+| 12 | ASM 2.0 (domain/subdomain/cert/attack-path) | ✅ COMPLETE |
 | 13 | Risk Engine (unified user/asset/host/campaign) | ✅ COMPLETE |
 | 14 | AI Security (prompt-injection/jailbreak/RAG/MCP) | ✅ COMPLETE |
 | 15 | Zero Trust Analytics (continuous auth/trust scores) | 🔴 |
@@ -424,3 +424,13 @@ the engine resumes from the awaiting step (resume-safe via `steps_state`) or can
 existing playbooks are unchanged. New API `GET /playbooks/approvals`, `POST /playbooks/{id}/approve|deny`;
 migrations 0015/0016 add `awaiting_step`/`approved_at`. 2 new unit tests + live pause→approve→resume and
 deny→cancel verified; suite 129/0/497. Off the ingestion hot path, backward-compatible.
+
+### ✅ Task 12 — ASM 2.0 — COMPLETE (2026-06-13)
+Audit-first: ASM already had exposure scoring (port-risk weighted), vuln inventory, attack-surface graph,
+and Nmap/Shodan/Censys ingestion. The genuine gap — no domain/subdomain/cert discovery — is closed by one
+mechanism: `ASM\Certificates` fetches each external-facing asset's leaf TLS certificate over a guarded
+handshake (`Ssrf::isPrivateIp` gate, worker minute 47) into the new `asm_certificates` table (migration 0017),
+recording issuer/subject/SANs/validity and classifying valid/expiring(≤30d)/expired/self_signed/unreachable.
+The certificate SANs double as **passive subdomain discovery**. New API `GET /assets/certificates`,
+`POST /assets/scan-certs`. Pure parse/classify unit-tested; live fetch verified (Let's Encrypt, Google Trust
+Services). 4 new tests; suite 133/0/510. Off the ingestion hot path.
