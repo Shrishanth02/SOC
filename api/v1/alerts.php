@@ -86,6 +86,18 @@ switch ($action) {
             $alert = AlertManager::find($tid, (string)$id);
         }
         if (!$alert) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        // Attach the triggering event's timing (occurred vs received + epochs) for
+        // the investigation timeline. Server stores datetimes in UTC.
+        $evIds = json_decode((string)($alert['event_ids'] ?? '[]'), true) ?: [];
+        if ($evIds) {
+            $ev = DB::first("SELECT occurred_at, received_at FROM events WHERE id = :e", ['e' => $evIds[0]]);
+            if ($ev) {
+                $alert['trigger_occurred_at'] = $ev['occurred_at'];
+                $alert['trigger_received_at'] = $ev['received_at'];
+                $alert['trigger_occurred_ts'] = !empty($ev['occurred_at']) ? strtotime($ev['occurred_at'] . ' UTC') : null;
+                $alert['trigger_received_ts'] = !empty($ev['received_at']) ? strtotime($ev['received_at'] . ' UTC') : null;
+            }
+        }
         echo json_encode($alert);
         return;
 

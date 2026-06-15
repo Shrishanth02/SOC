@@ -50,7 +50,7 @@ ob_start();
       <div class="mt-3 max-h-72 overflow-auto font-mono text-[11px] space-y-1.5 pr-2">
         <template x-for="ev in stream" :key="ev.id">
           <div class="flex gap-3 border-b border-slate-800/60 pb-1.5">
-            <span class="text-slate-500 tabular-nums whitespace-nowrap" :title="(ev.received_at||'')+' UTC'" x-text="ago(ev.recv_ts)"></span>
+            <span class="text-slate-500 tabular-nums whitespace-nowrap" :title="utc(ev.recv_ts) + '\nReceived Time'" x-text="fmtLocal(ev.recv_ts) + ' (' + ago(ev.recv_ts) + ')'"></span>
             <span :class="sevClass(ev.severity)" class="px-1.5 rounded text-[9px] font-bold uppercase" x-text="ev.severity"></span>
             <span class="text-cyan-400" x-text="ev.category"></span>
             <span class="text-slate-400 truncate" x-text="ev.src_ip || ''"></span>
@@ -126,6 +126,20 @@ function dashboard() {
       if (d < 3600) return Math.floor(d/60) + 'm ago';
       if (d < 86400) return Math.floor(d/3600) + 'h ago';
       return Math.floor(d/86400) + 'd ago';
+    },
+    // Absolute received time in the VIEWER's local timezone: "15 Jun 12:26:44".
+    fmtLocal(ts) {
+      if (!ts) return '';
+      const d = new Date(ts * 1000), p = n => String(n).padStart(2, '0');
+      const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return p(d.getDate()) + ' ' + M[d.getMonth()] + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    },
+    // Canonical received time in UTC: "2026-06-15 12:26:44 UTC".
+    utc(ts) {
+      if (!ts) return '';
+      const d = new Date(ts * 1000), p = n => String(n).padStart(2, '0');
+      return d.getUTCFullYear() + '-' + p(d.getUTCMonth()+1) + '-' + p(d.getUTCDate()) + ' '
+           + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + ' UTC';
     },
     async init() {
       await this.refresh();

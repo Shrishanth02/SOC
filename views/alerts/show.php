@@ -73,6 +73,15 @@ ob_start();
         </div>
       </div>
 
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5" x-show="alert.trigger_received_ts">
+        <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">Timing</div>
+        <div class="space-y-1.5 text-sm">
+          <div><span class="text-slate-500">Occurred:</span> <span class="text-slate-300" :title="utc(alert.trigger_occurred_ts)" x-text="fmtLocal(alert.trigger_occurred_ts)"></span></div>
+          <div><span class="text-slate-500">Received:</span> <span class="text-slate-300" :title="utc(alert.trigger_received_ts)" x-text="fmtLocal(alert.trigger_received_ts)"></span></div>
+          <div><span class="text-slate-500">Delay:</span> <span class="text-amber-300 font-semibold" x-text="delay(alert.trigger_occurred_ts, alert.trigger_received_ts)"></span></div>
+        </div>
+      </div>
+
       <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
         <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">ATT&amp;CK</div>
         <div class="text-sm"><span class="text-slate-500">Tactic:</span> <span class="text-fuchsia-300" x-text="alert.mitre_tactic || '—'"></span></div>
@@ -135,6 +144,9 @@ function alertDetail(id) {
       alert('Block requested.');
     },
     huntField(k) { return {ips:'src_ip', users:'user_name', hosts:'host_name', hashes:'file_hash_sha256', domains:'http_url', urls:'http_url'}[k] || ''; },
+    fmtLocal(ts) { if (!ts) return '—'; const d=new Date(ts*1000), p=n=>String(n).padStart(2,'0'), M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return p(d.getDate())+' '+M[d.getMonth()]+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); },
+    utc(ts) { if (!ts) return ''; const d=new Date(ts*1000), p=n=>String(n).padStart(2,'0'); return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate())+' '+p(d.getUTCHours())+':'+p(d.getUTCMinutes())+':'+p(d.getUTCSeconds())+' UTC'; },
+    delay(o, r) { if (!o || !r) return '—'; let s=Math.max(0, Math.round(r-o)); if (s<60) return s+'s'; const m=Math.floor(s/60), ss=s%60; if (m<60) return m+'m '+ss+'s'; const h=Math.floor(m/60); return h+'h '+(m%60)+'m'; },
     sevClass(s) { return {CRITICAL:'bg-rose-500/20 text-rose-300 border border-rose-500/30',HIGH:'bg-amber-500/20 text-amber-300 border border-amber-500/30',MEDIUM:'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30',LOW:'bg-sky-500/20 text-sky-300 border border-sky-500/30',INFO:'bg-slate-500/20 text-slate-300 border border-slate-500/30'}[s] || 'bg-slate-500/20 text-slate-300'; },
   };
 }
