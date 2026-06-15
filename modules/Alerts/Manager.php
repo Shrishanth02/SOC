@@ -67,6 +67,16 @@ final class Manager
         DB::insert('alerts', $insert);
         Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
         $insert['id'] = $id;
+
+        // Severity-based notification routing (channel-driven; safe no-op when no
+        // channels are configured). Guarded so notification faults never block
+        // alert creation.
+        try {
+            \Spectranox\Modules\Notifications\Router::route($insert);
+        } catch (\Throwable $e) {
+            Logger::warn('notify_route_failed', ['alert' => $id, 'err' => $e->getMessage()]);
+        }
+
         return $insert;
     }
 

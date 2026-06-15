@@ -1,0 +1,12 @@
+{
+  "name": "High Alert Auto-Case",
+  "description": "On every HIGH alert: open a case so the incident is tracked with an SLA (notifications are handled by the severity router).",
+  "enabled": true,
+  "trigger": {
+    "type": "alert",
+    "filter": { "severity": ["HIGH"] }
+  },
+  "graph": [
+    { "id": "case", "action": "open_case", "input": { "title": "Auto: ${alert.title}", "severity": "HIGH" } }
+  ]
+}
