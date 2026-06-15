@@ -84,6 +84,25 @@ final class Router
         return $result;
     }
 
+    /**
+     * Notify on a case SLA breach, reusing the same severity routing as alerts.
+     * Idempotency is enforced by the caller (worker) via the ledger meta marker
+     * "alert_id":"sla:<caseId>" that route() records on each delivery row.
+     */
+    public static function notifySlaBreach(array $case): array
+    {
+        $alertLike = [
+            'id'        => 'sla:' . ($case['id'] ?? ''),
+            'tenant_id' => $case['tenant_id'] ?? '',
+            'severity'  => strtoupper((string)($case['severity'] ?? 'MEDIUM')),
+            'title'     => 'SLA BREACH — case #' . ($case['number'] ?? '?') . ': ' . ($case['title'] ?? ''),
+            'risk_score' => '',
+            'mitre_technique' => '',
+            'entities'  => '[]',
+        ];
+        return self::route($alertLike);
+    }
+
     /** Routing matrix from system_settings (JSON), falling back to the default. */
     public static function matrix(): array
     {

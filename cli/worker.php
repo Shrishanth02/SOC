@@ -54,6 +54,29 @@ try {
     $stats['stale_agents']     = Assets::markStaleAgents(15);
     RateLimit::gc();
 
+    // ─── SLA breach escalation notifications (idempotent via the notifications
+    // ledger). Notifies once per overdue case via the severity router. Skipped
+    // entirely when no delivery channel is enabled (nothing to deliver to). ───
+    try {
+      if ((int)DB::value("SELECT COUNT(*) FROM notification_channels WHERE enabled = 1") > 0) {
+        $overdue = DB::all(
+            "SELECT id, tenant_id, number, title, severity FROM cases
+              WHERE status NOT IN ('closed') AND sla_due_at IS NOT NULL AND sla_due_at < NOW()
+              ORDER BY sla_due_at LIMIT 50"
+        );
+        foreach ($overdue as $c) {
+            if (expired($deadline)) break;
+            $seen = (int)DB::value(
+                "SELECT COUNT(*) FROM notifications_queue WHERE tenant_id = :t AND meta LIKE :m",
+                ['t' => $c['tenant_id'], 'm' => '%"alert_id":"sla:' . $c['id'] . '"%']
+            );
+            if ($seen > 0) continue;
+            \Spectranox\Modules\Notifications\Router::notifySlaBreach($c);
+            $stats['sla_notified'] = ($stats['sla_notified'] ?? 0) + 1;
+        }
+      }
+    } catch (\Throwable $e) { Logger::warn('sla_sweep_failed', ['err' => $e->getMessage()]); }
+
     if (expired($deadline)) throw new \RuntimeException('budget_exhausted_early');
 
     // ─── Correlation per tenant ───
@@ -117,6 +140,12 @@ try {
     }
     if ($minute === 5 && !expired($deadline)) {
         $stats['intel_imported'] = FeedRunner::runDue();
+    }
+    // ─── MEDIUM-alert digest flush (minute 20) — batches queued digest rows
+    // into one summary email per tenant via the notification router. ───
+    if ($minute === 20 && !expired($deadline)) {
+        try { $stats['digest_flushed'] = \Spectranox\Modules\Notifications\Router::flushDigest(); }
+        catch (\Throwable $e) { Logger::warn('digest_flush_failed', ['err' => $e->getMessage()]); }
     }
     // IOC aging + scoring maintenance (Task 7), hourly at minute 35.
     if ($minute === 35 && !expired($deadline)) {
