@@ -54,6 +54,11 @@ try {
     $stats['stale_agents']     = Assets::markStaleAgents(15);
     RateLimit::gc();
 
+    // ─── Async per-user e-mail for CRITICAL/HIGH dashboard notifications.
+    // No-op unless SMTP is configured; keeps all e-mail off the alert hot path. ───
+    try { $stats['notif_emails'] = \Spectranox\Modules\Notifications\Inbox::flushEmails(50); }
+    catch (\Throwable $e) { Logger::warn('notif_email_flush_failed', ['err' => $e->getMessage()]); }
+
     // ─── SLA breach escalation notifications (idempotent via the notifications
     // ledger). Notifies once per overdue case via the severity router. Skipped
     // entirely when no delivery channel is enabled (nothing to deliver to). ───

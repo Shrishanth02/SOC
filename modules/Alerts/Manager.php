@@ -68,13 +68,13 @@ final class Manager
         Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
         $insert['id'] = $id;
 
-        // Severity-based notification routing (channel-driven; safe no-op when no
-        // channels are configured). Guarded so notification faults never block
-        // alert creation.
+        // SOC notification dispatch (dashboard in-app feed + fatigue protection;
+        // email/case handled downstream/async). Guarded so notification faults can
+        // never block or slow alert creation. One cheap indexed INSERT/UPDATE.
         try {
-            \Spectranox\Modules\Notifications\Router::route($insert);
+            \Spectranox\Modules\Notifications\Service::dispatch($insert);
         } catch (\Throwable $e) {
-            Logger::warn('notify_route_failed', ['alert' => $id, 'err' => $e->getMessage()]);
+            Logger::warn('notify_dispatch_failed', ['alert' => $id, 'err' => $e->getMessage()]);
         }
 
         return $insert;

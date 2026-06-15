@@ -146,6 +146,48 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
         <h1 class="text-sm text-slate-300 font-semibold"><?= htmlspecialchars($pageTitle) ?></h1>
       </div>
       <div class="flex items-center gap-4">
+        <!-- SOC notification bell -->
+        <div x-data="notifBell()" x-init="init()" class="relative" @keydown.escape.window="open=false">
+          <style>[x-cloak]{display:none!important}</style>
+          <button @click="open=!open" class="relative text-slate-400 hover:text-cyan-300 p-1.5 rounded hover:bg-slate-800" title="Notifications">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+            <span x-show="unread>0" x-text="unread>99?'99+':unread" class="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 grid place-items-center rounded-full bg-rose-500 text-white text-[9px] font-bold"></span>
+          </button>
+          <div x-show="open" x-cloak @click.outside="open=false" class="absolute right-0 mt-2 w-96 max-h-[70vh] overflow-auto bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 text-sm">
+            <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 sticky top-0 bg-slate-900">
+              <div class="font-semibold text-white">Notifications <span class="text-slate-500" x-show="unread>0" x-text="'('+unread+')'"></span></div>
+              <div class="flex items-center gap-2">
+                <button @click="ackAll()" x-show="unread>0" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Mark all read</button>
+                <button @click="prefsOpen=!prefsOpen" class="text-slate-400 hover:text-cyan-300" title="Settings"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 003.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H22a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+              </div>
+            </div>
+            <div x-show="prefsOpen" class="px-4 py-3 border-b border-slate-800 space-y-2 bg-slate-950/40">
+              <div class="text-[10px] uppercase tracking-widest text-slate-500">Preferences</div>
+              <label class="flex items-center justify-between gap-3"><span class="text-slate-300">Critical alert sound</span><input type="checkbox" x-model="prefs.sound_critical" @change="savePrefs()"></label>
+              <label class="flex items-center justify-between gap-3"><span class="text-slate-300">High alert sound</span><input type="checkbox" x-model="prefs.sound_high" @change="savePrefs()"></label>
+              <label class="flex items-center justify-between gap-3"><span class="text-slate-300">Browser notifications</span><input type="checkbox" x-model="prefs.browser" @change="toggleBrowser()"></label>
+              <label class="flex items-center justify-between gap-3"><span class="text-slate-300">Email notifications</span><input type="checkbox" x-model="prefs.email" @change="savePrefs()"></label>
+              <div x-show="browserDenied" class="text-[10px] text-amber-400">Browser permission denied — enable it in your browser&#39;s site settings.</div>
+            </div>
+            <template x-for="n in items" :key="n.id">
+              <div class="px-4 py-2.5 border-b border-slate-800/60 hover:bg-slate-800/40 cursor-pointer flex gap-2" :class="n.status==='unread'?'bg-cyan-500/5':''" @click="openAlert(n)">
+                <span class="mt-1 w-1.5 h-1.5 rounded-full shrink-0" :class="sevDot(n.severity)"></span>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-[9px] font-bold uppercase px-1 rounded" :class="sevBadge(n.severity)" x-text="n.severity"></span>
+                    <span x-show="n.client" class="text-[10px] text-fuchsia-400 font-semibold" x-text="n.client"></span>
+                    <span x-show="n.cnt>1" class="text-[10px] text-slate-400" x-text="'×'+n.cnt"></span>
+                    <span class="text-[10px] text-slate-500 ml-auto" x-text="ago(n.created_at)"></span>
+                  </div>
+                  <div class="text-slate-200 truncate" x-text="n.title"></div>
+                  <div class="text-[11px] text-slate-500 truncate" x-text="n.body"></div>
+                </div>
+                <button @click.stop="ack(n)" x-show="n.status==='unread'" class="text-[9px] px-1.5 py-0.5 self-start rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Ack</button>
+              </div>
+            </template>
+            <div x-show="items.length===0" class="px-4 py-8 text-center text-slate-600">No notifications.</div>
+          </div>
+        </div>
         <?php if ($role === 'super_admin' && $clients): ?>
         <label class="hidden md:inline-flex items-center gap-2 text-[11px] text-slate-400">
           <span class="uppercase tracking-widest text-[9px] text-slate-500">Viewing</span>
@@ -218,6 +260,67 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
     } catch(e) {}
     location.reload();
   };
+</script>
+<script>
+function notifBell(){
+  return {
+    items: [], unread: 0, open:false, prefsOpen:false, browserDenied:false,
+    prefs: {sound_critical:true, sound_high:false, browser:false, email:false},
+    seen: new Set(), soundUntil: 0, started: false,
+    async init(){ await this.poll(); setInterval(()=>this.poll(), 15000); },
+    async poll(){
+      try{
+        const r = await fetch('/api/v1/notifications?limit=50', {credentials:'same-origin'});
+        if(!r.ok) return;
+        const j = await r.json();
+        this.unread = j.unread || 0;
+        this.items = j.notifications || [];
+        if(j.prefs && Object.keys(j.prefs).length){
+          this.prefs = {sound_critical:!!j.prefs.sound_critical, sound_high:!!j.prefs.sound_high, browser:!!j.prefs.browser, email:!!j.prefs.email};
+        }
+        const fresh = this.items.filter(n => n.status==='unread' && !this.seen.has(n.id));
+        this.items.forEach(n => this.seen.add(n.id));
+        if(this.started) this.handleFresh(fresh);   // skip the very first load
+        this.started = true;
+      }catch(e){}
+    },
+    handleFresh(fresh){
+      if(!fresh.length) return;
+      if(this.prefs.browser && ('Notification' in window) && Notification.permission==='granted'){
+        const n = fresh[0];
+        try{ const b = new Notification('['+n.severity+'] '+n.title, {body:n.body||'', tag:n.id});
+          b.onclick = ()=>{ window.focus(); if(n.alert_id) location.assign('/alerts/'+n.alert_id); }; }catch(e){}
+      }
+      const crit = fresh.some(n=>n.severity==='CRITICAL'), high = fresh.some(n=>n.severity==='HIGH');
+      const want = (crit && this.prefs.sound_critical) || (high && this.prefs.sound_high);
+      const now = Date.now();
+      if(want && now > this.soundUntil){ this.beep(crit?2:1); this.soundUntil = now + 10000; } // 10s cooldown
+    },
+    beep(tones){ try{
+      const Ctx = window.AudioContext || window.webkitAudioContext; if(!Ctx) return;
+      const ctx = new Ctx(); const seq = tones>1 ? [880,660] : [660];
+      seq.forEach((f,i)=>{ const o=ctx.createOscillator(), g=ctx.createGain(); o.type='sine'; o.frequency.value=f;
+        o.connect(g); g.connect(ctx.destination); const t=ctx.currentTime + i*0.18;
+        g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.15,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+        o.start(t); o.stop(t+0.17); });
+      setTimeout(()=>{ try{ctx.close();}catch(e){} }, 700);
+    }catch(e){} },
+    openAlert(n){ if(n.alert_id) location.assign('/alerts/'+n.alert_id); },
+    async ack(n){ try{ await fetch('/api/v1/notifications/'+encodeURIComponent(n.id)+'/ack',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} n.status='acknowledged'; this.unread=Math.max(0,this.unread-1); },
+    async ackAll(){ try{ await fetch('/api/v1/notifications/ack-all',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} this.items.forEach(n=>n.status='acknowledged'); this.unread=0; },
+    async savePrefs(){ try{ await fetch('/api/v1/notifications/prefs',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({sound_critical:this.prefs.sound_critical?1:0, sound_high:this.prefs.sound_high?1:0, browser:this.prefs.browser?1:0, email:this.prefs.email?1:0})}); }catch(e){} },
+    async toggleBrowser(){
+      if(this.prefs.browser && ('Notification' in window)){
+        if(Notification.permission==='default'){ const p = await Notification.requestPermission(); if(p!=='granted'){ this.prefs.browser=false; this.browserDenied=(p==='denied'); } }
+        else if(Notification.permission==='denied'){ this.prefs.browser=false; this.browserDenied=true; }
+      } else if(this.prefs.browser){ this.prefs.browser=false; this.browserDenied=true; }
+      this.savePrefs();
+    },
+    sevDot(s){ return {CRITICAL:'bg-rose-500',HIGH:'bg-amber-500',MEDIUM:'bg-yellow-500',LOW:'bg-sky-500',INFO:'bg-slate-500'}[s]||'bg-slate-500'; },
+    sevBadge(s){ return {CRITICAL:'bg-rose-500/20 text-rose-300',HIGH:'bg-amber-500/20 text-amber-300',MEDIUM:'bg-yellow-500/20 text-yellow-300',LOW:'bg-sky-500/20 text-sky-300',INFO:'bg-slate-600 text-slate-300'}[s]||'bg-slate-600 text-slate-300'; },
+    ago(ts){ if(!ts) return ''; const d=Math.floor((Date.now()-new Date(ts.replace(' ','T')+'Z').getTime())/1000); if(d<0)return 'now'; if(d<60)return d+'s'; if(d<3600)return Math.floor(d/60)+'m'; if(d<86400)return Math.floor(d/3600)+'h'; return Math.floor(d/86400)+'d'; },
+  };
+}
 </script>
 <script src="/public/assets/js/app.js"></script>
 </body>

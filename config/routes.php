@@ -188,6 +188,13 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->get('/assets/{id}/vulnerabilities',  'api/v1/assets.php?action=vulnerabilities');
     $r->post('/assets/{id}/vulnerabilities', 'api/v1/assets.php?action=vulnerabilities');
 
+    // SOC notification system (in-app feed + per-user preferences)
+    $r->get('/notifications',          'api/v1/notifications.php');
+    $r->post('/notifications/ack-all', 'api/v1/notifications.php?action=ack_all');
+    $r->post('/notifications/{id}/ack','api/v1/notifications.php?action=ack');
+    $r->get('/notifications/prefs',    'api/v1/notifications.php?action=prefs');
+    $r->post('/notifications/prefs',   'api/v1/notifications.php?action=save_prefs');
+
     $r->get('/dashboard/stats',        'api/v1/dashboard.php?action=stats');
     $r->get('/dashboard/stream',       'api/v1/dashboard.php?action=stream');
     $r->get('/dashboard/variant',      'api/v1/dashboard.php?action=variant');
