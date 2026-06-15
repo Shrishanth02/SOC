@@ -112,9 +112,9 @@ switch ($action) {
         // super_admin manages users across every client (with the client name);
         // everyone else is scoped to their own tenant.
         if ((Auth::user()['role'] ?? '') === 'super_admin') {
-            echo json_encode(['data' => DB::all("SELECT u.id, u.email, u.username, u.display_name, u.role, u.status, u.mfa_enabled, u.last_login_at, u.tenant_id, t.name AS client FROM users u LEFT JOIN tenants t ON t.id = u.tenant_id ORDER BY t.name, u.created_at DESC")]);
+            echo json_encode(['data' => DB::all("SELECT u.id, u.email, u.username, u.display_name, u.role, u.status, u.mfa_enabled, u.risk_bypass, u.last_login_at, u.tenant_id, t.name AS client FROM users u LEFT JOIN tenants t ON t.id = u.tenant_id ORDER BY t.name, u.created_at DESC")]);
         } else {
-            echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);
+            echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, risk_bypass, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);
         }
         return;
 
@@ -134,7 +134,10 @@ switch ($action) {
         if (DB::value("SELECT id FROM users WHERE email=:e AND tenant_id=:t", ['e' => $d['email'], 't' => $targetTid])) {
             http_response_code(409); echo json_encode(['error' => 'email_exists']); return;
         }
-        $pw = bin2hex(random_bytes(6));
+        // Admin may set their own password; if omitted, a strong one is generated.
+        $given = (string)($d['password'] ?? '');
+        if ($given !== '' && strlen($given) < 8) { http_response_code(422); echo json_encode(['error' => 'weak_password', 'reason' => 'Password must be at least 8 characters.']); return; }
+        $pw = $given !== '' ? $given : bin2hex(random_bytes(6));
         $row = [
             'id' => Ulid::generate(), 'tenant_id' => $targetTid, 'email' => $d['email'],
             'username' => $d['username'] ?? explode('@', $d['email'])[0],
@@ -142,8 +145,8 @@ switch ($action) {
             'role' => $d['role'] ?? 'analyst_l1', 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s'),
         ];
         DB::insert('users', $row);
-        Audit::log('admin.user_created', 'user', $row['id'], 'success', ['email' => $row['email'], 'role' => $row['role']]);
-        echo json_encode(['id' => $row['id'], 'email' => $row['email'], 'password' => $pw, 'temporary_password' => $pw]);
+        Audit::log('admin.user_created', 'user', $row['id'], 'success', ['email' => $row['email'], 'role' => $row['role'], 'pw_set_by_admin' => $given !== '']);
+        echo json_encode(['id' => $row['id'], 'email' => $row['email'], 'password' => $pw, 'temporary_password' => $pw, 'generated' => $given === '']);
         return;
 
     case 'reset_user':
@@ -156,10 +159,13 @@ switch ($action) {
         $u = $superR ? DB::first("SELECT id, email FROM users WHERE id = :i", ['i' => $id])
                      : DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
         if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
-        $pw = bin2hex(random_bytes(6));
+        // Admin may set their own password; if omitted, a strong one is generated.
+        $given = (string)(($request->json() ?: [])['password'] ?? '');
+        if ($given !== '' && strlen($given) < 8) { http_response_code(422); echo json_encode(['error' => 'weak_password', 'reason' => 'Password must be at least 8 characters.']); return; }
+        $pw = $given !== '' ? $given : bin2hex(random_bytes(6));
         DB::update('users', ['password_hash' => Crypto::hashPassword($pw), 'failed_logins' => 0, 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s')], $superR ? ['id' => $id] : ['id' => $id, 'tenant_id' => $tid]);
-        Audit::log('admin.user_password_reset', 'user', $id, 'success', ['email' => $u['email']]);
-        echo json_encode(['id' => $id, 'email' => $u['email'], 'password' => $pw, 'temporary_password' => $pw]);
+        Audit::log('admin.user_password_reset', 'user', $id, 'success', ['email' => $u['email'], 'pw_set_by_admin' => $given !== '']);
+        echo json_encode(['id' => $id, 'email' => $u['email'], 'password' => $pw, 'temporary_password' => $pw, 'generated' => $given === '']);
     } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'reset_exception', 'message' => $e->getMessage()]); }
     return;
 
@@ -178,6 +184,22 @@ switch ($action) {
         DB::update('users', ['status' => $status], $superR ? ['id' => $id] : ['id' => $id, 'tenant_id' => $tid]);
         Audit::log('admin.user_status_changed', 'user', $id, 'success', ['status' => $status, 'email' => $u['email']]);
         echo json_encode(['ok' => true, 'status' => $status]);
+        return;
+
+    // ─────────── TRUSTED-LOCATION BYPASS (allow remote analyst login) ───────────
+    case 'toggle_risk_bypass':
+        Auth::require('admin.users');
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id  = $_GET['id'] ?? '';
+        $on  = (int)(($request->json()['on'] ?? $_GET['on'] ?? 0)) ? 1 : 0;
+        if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
+        $superR = (Auth::user()['role'] ?? '') === 'super_admin';
+        $u = $superR ? DB::first("SELECT id, email FROM users WHERE id = :i", ['i' => $id])
+                     : DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        DB::update('users', ['risk_bypass' => $on], $superR ? ['id' => $id] : ['id' => $id, 'tenant_id' => $tid]);
+        Audit::log('admin.user_risk_bypass', 'user', $id, 'success', ['risk_bypass' => $on, 'email' => $u['email']]);
+        echo json_encode(['ok' => true, 'risk_bypass' => $on]);
         return;
 
     // ─────────── MOVE USER TO A CLIENT (super_admin) ───────────

@@ -514,3 +514,6 @@ CREATE TABLE IF NOT EXISTS notification_prefs (
   PRIMARY KEY (user_id),
   KEY idx_np_tenant (tenant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Per-user trusted-location flag (migration 0021)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS risk_bypass TINYINT(1) NOT NULL DEFAULT 0;

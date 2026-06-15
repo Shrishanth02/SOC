@@ -58,6 +58,7 @@ ob_start();
                   <button @click="setStatus(u, 'locked')"  x-show="u.status === 'active'" class="text-[10px] px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded">Disable</button>
                   <button @click="setStatus(u, 'active')"  x-show="u.status !== 'active'" class="text-[10px] px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded">Enable</button>
                   <?php if ($role === 'super_admin'): ?><button @click="move(u)" class="text-[10px] px-2 py-1 bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-300 border border-fuchsia-500/30 rounded">Move</button><?php endif; ?>
+                  <button @click="toggleTrust(u)" :class="u.risk_bypass ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : 'bg-slate-700 text-slate-300 border-slate-600'" class="text-[10px] px-2 py-1 border rounded" x-text="u.risk_bypass ? 'Trusted ✓' : 'Trust geo'" title="Allow this user to log in from any location (bypass geo/impossible-travel block)"></button>
                 </span>
               </template>
               <span x-show="u.id === selfId" class="text-[10px] text-slate-600">—</span>
@@ -115,15 +116,21 @@ function usersAdmin() {
     async invite() {
       const email = prompt('New user email:'); if (!email) return;
       const role = prompt('Role (analyst_l1 / analyst_l2 / analyst_l3 / engineer / responder / auditor / viewer / tenant_admin):','analyst_l1'); if (!role) return;
+      const pw = prompt('Set a password (min 8 chars) — or leave blank to auto-generate:', '');
+      if (pw === null) return;
+      if (pw !== '' && pw.length < 8) { alert('Password must be at least 8 characters.'); return; }
       const body = { email, role, display_name: email.split('@')[0] };
+      if (pw !== '') body.password = pw;
       if (this.isSuper) {
         const tid = this.pickClient('Assign this user to which client?'); if (tid === null) return;
         if (tid) body.tenant_id = tid;
       }
       const r = await fetch('/api/v1/admin/users', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify(body) });
       const j = r.ok ? await r.json() : {};
-      if (r.ok) { prompt('User created. Give them this login:\n\n  Email: '+email+'\n  Temp password (copy it):', j.temporary_password || j.password); this.load(); }
-      else alert('Failed: ' + (j.error || r.status));
+      if (r.ok) {
+        const note = j.generated ? '\n  Password (auto-generated, copy it):' : '\n  Password (the one you set):';
+        prompt('User created. Give them this login:\n\n  Email: ' + email + note, j.temporary_password || j.password); this.load();
+      } else alert('Failed: ' + (j.error || (j.reason ? j.error + ' — ' + j.reason : r.status)));
     },
     async move(u) {
       const tid = this.pickClient('Move ' + u.email + ' to which client?'); if (!tid) return;
@@ -133,11 +140,20 @@ function usersAdmin() {
       else alert('Failed: ' + (j.error || r.status));
     },
     async resetPassword(u) {
-      if (!confirm('Reset password for ' + u.email + '?')) return;
-      const r = await fetch('/api/v1/admin/users/'+u.id+'/reset', { method:'POST', headers:{'x-csrf-token':window.CSRF}, credentials:'same-origin' });
+      const pw = prompt('Set a new password for ' + u.email + ' (min 8 chars) — or leave blank to auto-generate:', '');
+      if (pw === null) return;
+      if (pw !== '' && pw.length < 8) { alert('Password must be at least 8 characters.'); return; }
+      const r = await fetch('/api/v1/admin/users/'+u.id+'/reset', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify(pw !== '' ? {password: pw} : {}) });
       const j = r.ok ? await r.json() : {};
-      if (r.ok) prompt('New temp password for ' + u.email + ' (copy it):', j.temporary_password || j.password);
-      else alert('Failed: ' + (j.error || r.status));
+      if (r.ok) prompt('Password for ' + u.email + (j.generated ? ' (auto-generated, copy it):' : ' (the one you set):'), j.temporary_password || j.password);
+      else alert('Failed: ' + (j.error || (j.reason ? j.error + ' — ' + j.reason : r.status)));
+    },
+    async toggleTrust(u) {
+      const on = u.risk_bypass ? 0 : 1;
+      if (!confirm((on ? 'TRUST location for ' : 'Remove trusted location for ') + u.email + '?\n\n' + (on ? 'This user will no longer be blocked by geo / impossible-travel risk (still recorded for audit). Use for known remote analysts.' : 'Geo risk blocking will apply again.'))) return;
+      const r = await fetch('/api/v1/admin.php?action=toggle_risk_bypass&id='+encodeURIComponent(u.id), { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({on}) });
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) { this.load(); } else alert('Failed: ' + (j.error || r.status));
     },
     async setStatus(u, status) {
       const verb = status === 'active' ? 'enable' : 'disable';

@@ -97,6 +97,14 @@ final class RiskEngine
             $action = 'step_up';
         }
 
+        // Per-user trusted-location bypass: admin has explicitly trusted this user
+        // (e.g. a known remote/relocated analyst). Never hard-deny; the risk score
+        // and factors are still recorded for audit/visibility.
+        if (!empty($user['risk_bypass']) && $action === 'deny') {
+            $action = 'allow';
+            $factors['risk_bypass'] = true;
+        }
+
         return ['score' => $score, 'action' => $action, 'factors' => $factors, 'geo' => $geo];
     }
 
