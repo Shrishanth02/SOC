@@ -5,12 +5,9 @@ Auth::require('admin.users');
 $pageTitle = 'Users & Roles';
 $selfId = Auth::user()['id'] ?? '';
 $role   = Auth::user()['role'] ?? '';
-// Users are managed within the CURRENTLY-VIEWED tenant. Surface which client that
-// is so a super_admin knows exactly which client a new analyst will belong to.
-$curTid  = Tenant::current();
-$homeTid = Auth::user()['tenant_id'] ?? $curTid;
-$curName = (string)(DB::value("SELECT name FROM tenants WHERE id=:i", ['i' => (string)$curTid]) ?? '');
-$isOperatorCtx = ($curTid === $homeTid);
+// super_admin manages users across ALL clients; load the client list for the
+// "assign to client" picker and the per-row Move action.
+$clients = ($role === 'super_admin') ? DB::all("SELECT id, name FROM tenants ORDER BY name") : [];
 ob_start();
 ?>
 <div x-data="usersAdmin()" x-init="load()" class="space-y-4">
@@ -19,9 +16,7 @@ ob_start();
   <div class="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-4 py-2.5 text-sm">
     <svg class="w-4 h-4 text-cyan-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
     <div>
-      Managing users for: <b class="text-white"><?= $isOperatorCtx ? 'Operator (your own team)' : htmlspecialchars($curName) ?></b>.
-      New users you add here belong to <b><?= $isOperatorCtx ? 'the operator team' : htmlspecialchars($curName) ?></b> and will only see <?= $isOperatorCtx ? 'operator' : 'that client&#39;s' ?> data.
-      To manage a different client&#39;s analysts, switch the <b>Viewing</b> selector (top-right) to that client first.
+      You are managing users across <b class="text-white">all clients</b> (see the <b>Client</b> column). When you add a user you choose which client they belong to &mdash; that user will only see that client&#39;s data. Use <b>Move</b> to reassign an existing user to a different client.
     </div>
   </div>
   <?php endif; ?>
@@ -37,7 +32,7 @@ ob_start();
 
   <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-hidden">
     <table class="w-full text-sm">
-      <thead class="bg-slate-900/80 text-[10px] uppercase tracking-widest text-slate-500"><tr><th class="text-left px-4 py-2.5">User</th><th>Role</th><th>Status</th><th>MFA</th><th>Last login</th><th class="text-right pr-4">Actions</th></tr></thead>
+      <thead class="bg-slate-900/80 text-[10px] uppercase tracking-widest text-slate-500"><tr><th class="text-left px-4 py-2.5">User</th><th>Role</th><?php if ($role === 'super_admin'): ?><th class="text-left">Client</th><?php endif; ?><th>Status</th><th>MFA</th><th>Last login</th><th class="text-right pr-4">Actions</th></tr></thead>
       <tbody class="divide-y divide-slate-800">
         <template x-for="u in filtered()" :key="u.id">
           <tr class="hover:bg-slate-800/30">
@@ -52,6 +47,7 @@ ob_start();
               </div>
             </td>
             <td><span :class="roleClass(u.role)" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="u.role"></span></td>
+            <?php if ($role === 'super_admin'): ?><td class="text-[11px] font-semibold text-fuchsia-300" x-text="u.client || '—'"></td><?php endif; ?>
             <td><span :class="u.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="u.status"></span></td>
             <td><span :class="u.mfa_enabled ? 'text-emerald-400' : 'text-slate-500'" class="text-[11px] font-bold" x-text="u.mfa_enabled ? 'ON' : 'OFF'"></span></td>
             <td class="text-[11px] font-mono text-slate-500" x-text="u.last_login_at || 'never'"></td>
@@ -61,13 +57,14 @@ ob_start();
                 <span>
                   <button @click="setStatus(u, 'locked')"  x-show="u.status === 'active'" class="text-[10px] px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 rounded">Disable</button>
                   <button @click="setStatus(u, 'active')"  x-show="u.status !== 'active'" class="text-[10px] px-2 py-1 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 rounded">Enable</button>
+                  <?php if ($role === 'super_admin'): ?><button @click="move(u)" class="text-[10px] px-2 py-1 bg-fuchsia-500/20 hover:bg-fuchsia-500/30 text-fuchsia-300 border border-fuchsia-500/30 rounded">Move</button><?php endif; ?>
                 </span>
               </template>
               <span x-show="u.id === selfId" class="text-[10px] text-slate-600">—</span>
             </td>
           </tr>
         </template>
-        <tr x-show="items.length === 0"><td colspan="6" class="text-center py-10 text-slate-500">No users yet. Click “+ Add user”.</td></tr>
+        <tr x-show="items.length === 0"><td colspan="<?= $role === 'super_admin' ? 7 : 6 ?>" class="text-center py-10 text-slate-500">No users yet. Click “+ Add user”.</td></tr>
       </tbody>
     </table>
   </div>
@@ -90,6 +87,16 @@ ob_start();
 function usersAdmin() {
   return {
     items: [], q: '', filterRole: '', selfId: <?= json_encode($selfId) ?>,
+    isSuper: <?= json_encode($role === 'super_admin') ?>, clients: <?= json_encode($clients) ?>,
+    pickClient(promptText) {
+      if (!this.clients.length) return undefined;
+      const list = this.clients.map((c, i) => (i + 1) + ') ' + c.name).join('\n');
+      const pick = prompt(promptText + '\n\n' + list + '\n\nEnter the number:');
+      if (pick === null) return null;
+      const idx = parseInt(pick, 10) - 1;
+      if (isNaN(idx) || !this.clients[idx]) { alert('Invalid choice.'); return null; }
+      return this.clients[idx].id;
+    },
     roles: [
       { name:'super_admin',  color:'text-rose-400',    description:'Everything, across all clients' },
       { name:'tenant_admin', color:'text-amber-400',   description:'Full control of one client' },
@@ -108,9 +115,21 @@ function usersAdmin() {
     async invite() {
       const email = prompt('New user email:'); if (!email) return;
       const role = prompt('Role (analyst_l1 / analyst_l2 / analyst_l3 / engineer / responder / auditor / viewer / tenant_admin):','analyst_l1'); if (!role) return;
-      const r = await fetch('/api/v1/admin/users', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({ email, role, display_name: email.split('@')[0] }) });
+      const body = { email, role, display_name: email.split('@')[0] };
+      if (this.isSuper) {
+        const tid = this.pickClient('Assign this user to which client?'); if (tid === null) return;
+        if (tid) body.tenant_id = tid;
+      }
+      const r = await fetch('/api/v1/admin/users', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify(body) });
       const j = r.ok ? await r.json() : {};
       if (r.ok) { prompt('User created. Give them this login:\n\n  Email: '+email+'\n  Temp password (copy it):', j.temporary_password || j.password); this.load(); }
+      else alert('Failed: ' + (j.error || r.status));
+    },
+    async move(u) {
+      const tid = this.pickClient('Move ' + u.email + ' to which client?'); if (!tid) return;
+      const r = await fetch('/api/v1/admin.php?action=move_user&id=' + encodeURIComponent(u.id), { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({ tenant_id: tid }) });
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) { this.load(); alert('Moved ' + u.email + ' to ' + j.client); }
       else alert('Failed: ' + (j.error || r.status));
     },
     async resetPassword(u) {

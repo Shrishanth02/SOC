@@ -109,7 +109,13 @@ switch ($action) {
 
     case 'users':
         Auth::require('admin.users');
-        echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);
+        // super_admin manages users across every client (with the client name);
+        // everyone else is scoped to their own tenant.
+        if ((Auth::user()['role'] ?? '') === 'super_admin') {
+            echo json_encode(['data' => DB::all("SELECT u.id, u.email, u.username, u.display_name, u.role, u.status, u.mfa_enabled, u.last_login_at, u.tenant_id, t.name AS client FROM users u LEFT JOIN tenants t ON t.id = u.tenant_id ORDER BY t.name, u.created_at DESC")]);
+        } else {
+            echo json_encode(['data' => DB::all("SELECT id, email, username, display_name, role, status, mfa_enabled, last_login_at FROM users WHERE tenant_id=:t ORDER BY created_at DESC", ['t' => $tid])]);
+        }
         return;
 
     case 'create_user':
@@ -117,12 +123,20 @@ switch ($action) {
         if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
         $d = $request->json();
         if (empty($d['email'])) { http_response_code(400); echo json_encode(['error' => 'missing_email']); return; }
-        if (DB::value("SELECT id FROM users WHERE email=:e AND tenant_id=:t", ['e' => $d['email'], 't' => $tid])) {
+        // super_admin may assign the new user to any client; others create in their own tenant.
+        $targetTid = $tid;
+        if ((Auth::user()['role'] ?? '') === 'super_admin' && !empty($d['tenant_id'])) {
+            if (!DB::value("SELECT id FROM tenants WHERE id=:i", ['i' => (string)$d['tenant_id']])) {
+                http_response_code(400); echo json_encode(['error' => 'invalid_tenant']); return;
+            }
+            $targetTid = (string)$d['tenant_id'];
+        }
+        if (DB::value("SELECT id FROM users WHERE email=:e AND tenant_id=:t", ['e' => $d['email'], 't' => $targetTid])) {
             http_response_code(409); echo json_encode(['error' => 'email_exists']); return;
         }
         $pw = bin2hex(random_bytes(6));
         $row = [
-            'id' => Ulid::generate(), 'tenant_id' => $tid, 'email' => $d['email'],
+            'id' => Ulid::generate(), 'tenant_id' => $targetTid, 'email' => $d['email'],
             'username' => $d['username'] ?? explode('@', $d['email'])[0],
             'password_hash' => Crypto::hashPassword($pw), 'display_name' => $d['display_name'] ?? null,
             'role' => $d['role'] ?? 'analyst_l1', 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s'),
@@ -138,10 +152,12 @@ switch ($action) {
         if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
         $id = $_GET['id'] ?? '';
         if (!$id) { http_response_code(400); echo json_encode(['error' => 'missing_id']); return; }
-        $u = DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        $superR = (Auth::user()['role'] ?? '') === 'super_admin';
+        $u = $superR ? DB::first("SELECT id, email FROM users WHERE id = :i", ['i' => $id])
+                     : DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
         if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
         $pw = bin2hex(random_bytes(6));
-        DB::update('users', ['password_hash' => Crypto::hashPassword($pw), 'failed_logins' => 0, 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s')], ['id' => $id, 'tenant_id' => $tid]);
+        DB::update('users', ['password_hash' => Crypto::hashPassword($pw), 'failed_logins' => 0, 'status' => 'active', 'password_set_at' => date('Y-m-d H:i:s')], $superR ? ['id' => $id] : ['id' => $id, 'tenant_id' => $tid]);
         Audit::log('admin.user_password_reset', 'user', $id, 'success', ['email' => $u['email']]);
         echo json_encode(['id' => $id, 'email' => $u['email'], 'password' => $pw, 'temporary_password' => $pw]);
     } catch (\Throwable $e) { http_response_code(500); echo json_encode(['error' => 'reset_exception', 'message' => $e->getMessage()]); }
@@ -155,11 +171,35 @@ switch ($action) {
         $status = (string)($request->json()['status'] ?? $_GET['status'] ?? '');
         if (!$id || !in_array($status, ['active', 'locked', 'disabled', 'suspended'], true)) { http_response_code(400); echo json_encode(['error' => 'bad_request']); return; }
         if ($id === (Auth::user()['id'] ?? '')) { http_response_code(409); echo json_encode(['error' => 'cannot_modify_self', 'reason' => 'You cannot disable your own account.']); return; }
-        $u = DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
+        $superR = (Auth::user()['role'] ?? '') === 'super_admin';
+        $u = $superR ? DB::first("SELECT id, email FROM users WHERE id = :i", ['i' => $id])
+                     : DB::first("SELECT id, email FROM users WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tid]);
         if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
-        DB::update('users', ['status' => $status], ['id' => $id, 'tenant_id' => $tid]);
+        DB::update('users', ['status' => $status], $superR ? ['id' => $id] : ['id' => $id, 'tenant_id' => $tid]);
         Audit::log('admin.user_status_changed', 'user', $id, 'success', ['status' => $status, 'email' => $u['email']]);
         echo json_encode(['ok' => true, 'status' => $status]);
+        return;
+
+    // ─────────── MOVE USER TO A CLIENT (super_admin) ───────────
+    case 'move_user':
+        Auth::require('admin.users');
+        if ((Auth::user()['role'] ?? '') !== 'super_admin') { http_response_code(403); echo json_encode(['error' => 'forbidden']); return; }
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $id = $_GET['id'] ?? '';
+        $target = (string)($request->json()['tenant_id'] ?? '');
+        if (!$id || !$target) { http_response_code(400); echo json_encode(['error' => 'bad_request']); return; }
+        if ($id === (Auth::user()['id'] ?? '')) { http_response_code(409); echo json_encode(['error' => 'cannot_move_self']); return; }
+        $u = DB::first("SELECT id, email, role FROM users WHERE id = :i", ['i' => $id]);
+        if (!$u) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
+        if ($u['role'] === 'super_admin') { http_response_code(409); echo json_encode(['error' => 'cannot_move_super_admin']); return; }
+        $t = DB::first("SELECT id, name FROM tenants WHERE id = :i", ['i' => $target]);
+        if (!$t) { http_response_code(400); echo json_encode(['error' => 'invalid_tenant']); return; }
+        if (DB::value("SELECT id FROM users WHERE email = :e AND tenant_id = :t AND id <> :id", ['e' => $u['email'], 't' => $target, 'id' => $id])) {
+            http_response_code(409); echo json_encode(['error' => 'email_exists_in_target']); return;
+        }
+        DB::update('users', ['tenant_id' => $target], ['id' => $id]);
+        Audit::log('admin.user_moved', 'user', $id, 'success', ['email' => $u['email'], 'to' => $t['name']]);
+        echo json_encode(['ok' => true, 'client' => $t['name']]);
         return;
 
     case 'get_settings':
