@@ -41,6 +41,7 @@ ob_start();
         <div class="flex items-center gap-2">
           <span class="spx-live-dot" title="Live"></span>
           <div class="text-xs uppercase tracking-widest text-slate-500">Live event stream</div>
+          <span x-show="stats.scope" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-semibold normal-case" x-text="'Monitoring: ' + stats.scope"></span>
         </div>
         <style>
           .spx-live-dot{display:inline-block;width:10px;height:10px;border-radius:9999px;background:#10b981;box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:spxLivePulse 1.5s cubic-bezier(.4,0,.6,1) infinite;flex:none;}

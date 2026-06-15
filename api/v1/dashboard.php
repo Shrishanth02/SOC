@@ -30,12 +30,19 @@ if (($_GET['action'] ?? '') === 'variant') {
     return;
 }
 
-// Operator "all-admin" view: a super_admin looking at their own (home) tenant is
-// the MSSP operator console — show the whole fleet (every client), matching the
-// Alerts page. Switching the Viewing selector to a specific client scopes to it.
+// Operator (fleet) view: a super_admin who has NOT explicitly switched to a
+// specific client sees the whole fleet — every client's events/alerts with the
+// client name — matching the Alerts page. (A fresh super_admin session defaults
+// to the first client for other tenant-scoped views, so we key off the explicit
+// session selection rather than $tid.) Picking a client in the Viewing selector
+// scopes the dashboard to that client.
 $isSuperDash = (Auth::user()['role'] ?? '') === 'super_admin';
-$allAdmin    = $isSuperDash && ($tid === (string)(Auth::user()['tenant_id'] ?? ''));
-echo json_encode(buildStats($tid, $allAdmin));
+$homeT       = (string)(Auth::user()['tenant_id'] ?? '');
+$selT        = $_SESSION['active_tenant'] ?? '';
+$allAdmin    = $isSuperDash && ($selT === '' || $selT === 'self' || $selT === $homeT);
+$stats = buildStats($tid, $allAdmin);
+$stats['scope'] = $allAdmin ? 'All clients' : (string)(DB::value("SELECT name FROM tenants WHERE id=:i", ['i' => $tid]) ?? '');
+echo json_encode($stats);
 
 function buildStats(string $tid, bool $all = false): array
 {
