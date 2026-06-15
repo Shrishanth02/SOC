@@ -34,7 +34,7 @@ ob_start();
         <th class="text-center">Keys</th><th class="text-center">Open alerts</th><th class="text-left">Status</th><th class="text-right">Created</th><th class="text-right pr-4">Actions</th>
       </tr></thead>
       <tbody class="divide-y divide-slate-800">
-        <?php foreach ($tenants as $t): $isSelf = ($t['id'] === $selfTid); ?>
+        <?php foreach ($tenants as $t): $isSelf = ($t['id'] === $homeTid); ?>
           <tr class="hover:bg-slate-800/30">
             <td class="px-4 py-3 font-semibold text-white"><?= htmlspecialchars((string)$t['name']) ?><?php if ($isSelf): ?> <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 uppercase">you</span><?php endif; ?></td>
             <td class="font-mono text-cyan-400 text-[11px]"><?= htmlspecialchars((string)$t['slug']) ?></td>

@@ -30,24 +30,53 @@ if (($_GET['action'] ?? '') === 'variant') {
     return;
 }
 
-echo json_encode(buildStats($tid));
+// Operator "all-admin" view: a super_admin looking at their own (home) tenant is
+// the MSSP operator console — show the whole fleet (every client), matching the
+// Alerts page. Switching the Viewing selector to a specific client scopes to it.
+$isSuperDash = (Auth::user()['role'] ?? '') === 'super_admin';
+$allAdmin    = $isSuperDash && ($tid === (string)(Auth::user()['tenant_id'] ?? ''));
+echo json_encode(buildStats($tid, $allAdmin));
 
-function buildStats(string $tid): array
+function buildStats(string $tid, bool $all = false): array
 {
-    $alerts = Alerts::counts($tid);
-    $cases  = Cases::metrics($tid);
-    $events24h = (int)DB::value("SELECT COUNT(*) FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 24 HOUR", ['t' => $tid]);
-    $endpoints = (int)DB::value("SELECT COUNT(*) FROM assets WHERE tenant_id=:t", ['t' => $tid]);
-    $online    = (int)DB::value("SELECT COUNT(*) FROM assets WHERE tenant_id=:t AND agent_status='online'", ['t' => $tid]);
-    $iocs      = (int)DB::value("SELECT COUNT(*) FROM iocs WHERE (tenant_id IS NULL OR tenant_id=:t) AND enabled=1", ['t' => $tid]);
-    $detsProd  = (int)DB::value("SELECT COUNT(*) FROM detections WHERE (tenant_id IS NULL OR tenant_id=:t) AND status='production'", ['t' => $tid]);
+    $tcl = $all ? '' : ' AND tenant_id = :t';   // tenant filter appended to "WHERE 1=1 ..."
+    $p   = $all ? [] : ['t' => $tid];
+
+    if ($all) {
+        $a = DB::first("SELECT
+            COALESCE(SUM(status='open'),0) `open`,
+            COALESCE(SUM(status IN('triaged','in_progress')),0) active,
+            COALESCE(SUM(severity='CRITICAL' AND status NOT IN('closed','false_positive')),0) critical,
+            COALESCE(SUM(severity='HIGH' AND status NOT IN('closed','false_positive')),0) high,
+            COALESCE(SUM(created_at >= NOW()-INTERVAL 24 HOUR),0) last_24h
+            FROM alerts") ?: [];
+        $alerts = array_map(fn($v) => (int)$v, $a);
+        $cases  = [
+            'open'    => (int)DB::value("SELECT COUNT(*) FROM cases WHERE status NOT IN ('closed')"),
+            'overdue' => (int)DB::value("SELECT COUNT(*) FROM cases WHERE status NOT IN ('closed') AND sla_due_at < NOW()"),
+        ];
+    } else {
+        $alerts = Alerts::counts($tid);
+        $cases  = Cases::metrics($tid);
+    }
+
+    $events24h = (int)DB::value("SELECT COUNT(*) FROM events WHERE occurred_at >= NOW() - INTERVAL 24 HOUR" . $tcl, $p);
+    $endpoints = (int)DB::value("SELECT COUNT(*) FROM assets WHERE 1=1" . $tcl, $p);
+    $online    = (int)DB::value("SELECT COUNT(*) FROM assets WHERE agent_status='online'" . $tcl, $p);
+    $iocs      = (int)DB::value($all ? "SELECT COUNT(*) FROM iocs WHERE enabled=1" : "SELECT COUNT(*) FROM iocs WHERE (tenant_id IS NULL OR tenant_id=:t) AND enabled=1", $p);
+    $detsProd  = (int)DB::value($all ? "SELECT COUNT(*) FROM detections WHERE status='production'" : "SELECT COUNT(*) FROM detections WHERE (tenant_id IS NULL OR tenant_id=:t) AND status='production'", $p);
     $risk      = (int)min(100, ($alerts['critical'] * 15) + ($alerts['high'] * 6) + ($alerts['active'] * 2));
 
-    $recent = DB::all("SELECT id, title, severity, status, risk_score, mitre_technique, last_seen, hit_count FROM alerts WHERE tenant_id=:t ORDER BY created_at DESC LIMIT 15", ['t' => $tid]);
-    $topIp  = DB::all("SELECT src_ip, COUNT(*) AS c FROM events WHERE tenant_id=:t AND severity IN ('HIGH','CRITICAL') AND occurred_at >= NOW() - INTERVAL 24 HOUR AND src_ip IS NOT NULL GROUP BY src_ip ORDER BY c DESC LIMIT 10", ['t' => $tid]);
-    $byHour = DB::all("SELECT DATE_FORMAT(occurred_at,'%Y-%m-%d %H:00') AS h, COUNT(*) AS c FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 24 HOUR GROUP BY h ORDER BY h ASC", ['t' => $tid]);
-    // Live event feed (polled by the dashboard — SSE stream is disabled on this host)
-    $recentEvents = DB::all("SELECT id, received_at, UNIX_TIMESTAMP(received_at) AS recv_ts, occurred_at, severity, category, action, src_ip, source FROM events WHERE tenant_id=:t ORDER BY received_at DESC, id DESC LIMIT 40", ['t' => $tid]);
+    $recent = DB::all("SELECT id, title, severity, status, risk_score, mitre_technique, last_seen, hit_count FROM alerts WHERE 1=1" . $tcl . " ORDER BY created_at DESC LIMIT 15", $p);
+    $topIp  = DB::all("SELECT src_ip, COUNT(*) AS c FROM events WHERE severity IN ('HIGH','CRITICAL') AND occurred_at >= NOW() - INTERVAL 24 HOUR AND src_ip IS NOT NULL" . $tcl . " GROUP BY src_ip ORDER BY c DESC LIMIT 10", $p);
+    $byHour = DB::all("SELECT DATE_FORMAT(occurred_at,'%Y-%m-%d %H:00') AS h, COUNT(*) AS c FROM events WHERE occurred_at >= NOW() - INTERVAL 24 HOUR" . $tcl . " GROUP BY h ORDER BY h ASC", $p);
+    // Live event feed (polled by the dashboard — SSE stream is disabled on this host).
+    // In all-admin mode show every client's events with the client name attached.
+    if ($all) {
+        $recentEvents = DB::all("SELECT e.id, e.received_at, UNIX_TIMESTAMP(e.received_at) AS recv_ts, e.occurred_at, e.severity, e.category, e.action, e.src_ip, e.source, t.name AS client FROM events e JOIN tenants t ON t.id = e.tenant_id ORDER BY e.received_at DESC, e.id DESC LIMIT 40");
+    } else {
+        $recentEvents = DB::all("SELECT id, received_at, UNIX_TIMESTAMP(received_at) AS recv_ts, occurred_at, severity, category, action, src_ip, source FROM events WHERE tenant_id=:t ORDER BY received_at DESC, id DESC LIMIT 40", ['t' => $tid]);
+    }
 
     return [
         'time'  => date('c'),

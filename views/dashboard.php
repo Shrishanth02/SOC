@@ -52,6 +52,7 @@ ob_start();
           <div class="flex gap-3 border-b border-slate-800/60 pb-1.5">
             <span class="text-slate-500 tabular-nums whitespace-nowrap" :title="utc(ev.recv_ts) + '\nReceived Time'" x-text="fmtLocal(ev.recv_ts) + ' (' + ago(ev.recv_ts) + ')'"></span>
             <span :class="sevClass(ev.severity)" class="px-1.5 rounded text-[9px] font-bold uppercase" x-text="ev.severity"></span>
+            <span x-show="ev.client" class="text-fuchsia-400 font-semibold" x-text="ev.client"></span>
             <span class="text-cyan-400" x-text="ev.category"></span>
             <span class="text-slate-400 truncate" x-text="ev.src_ip || ''"></span>
             <span class="text-slate-300 truncate flex-1" x-text="ev.action"></span>
