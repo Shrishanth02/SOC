@@ -200,6 +200,13 @@ try {
             foreach ($toDelete as $f) @unlink($f);
         }
     }
+    // Prune old daily application logs (app-YYYY-MM-DD.log) beyond retention so
+    // they cannot fill the inode/disk quota over time.
+    $appLogDays = (int)env('RETENTION_LOGS_DAYS', '30');
+    $cutoff = time() - $appLogDays * 86400;
+    foreach (glob(BASE_PATH . '/storage/logs/app-*.log') ?: [] as $f) {
+        if (@filemtime($f) < $cutoff) @unlink($f);
+    }
 
     $duration = (int)((microtime(true) - $start) * 1000);
     Logger::info('worker_cycle', $stats + ['duration_ms' => $duration, 'budget_ms' => $budget * 1000]);
