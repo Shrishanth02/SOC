@@ -1,12 +1,30 @@
 <?php
-use Spectranox\Core\Auth;
+use Spectranox\Core\{Auth, DB, Tenant};
 Auth::requireAuth();
 Auth::require('admin.users');
 $pageTitle = 'Users & Roles';
 $selfId = Auth::user()['id'] ?? '';
+$role   = Auth::user()['role'] ?? '';
+// Users are managed within the CURRENTLY-VIEWED tenant. Surface which client that
+// is so a super_admin knows exactly which client a new analyst will belong to.
+$curTid  = Tenant::current();
+$homeTid = Auth::user()['tenant_id'] ?? $curTid;
+$curName = (string)(DB::value("SELECT name FROM tenants WHERE id=:i", ['i' => (string)$curTid]) ?? '');
+$isOperatorCtx = ($curTid === $homeTid);
 ob_start();
 ?>
 <div x-data="usersAdmin()" x-init="load()" class="space-y-4">
+
+  <?php if ($role === 'super_admin'): ?>
+  <div class="flex items-center gap-2 bg-cyan-500/10 border border-cyan-500/30 rounded-xl px-4 py-2.5 text-sm">
+    <svg class="w-4 h-4 text-cyan-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <div>
+      Managing users for: <b class="text-white"><?= $isOperatorCtx ? 'Operator (your own team)' : htmlspecialchars($curName) ?></b>.
+      New users you add here belong to <b><?= $isOperatorCtx ? 'the operator team' : htmlspecialchars($curName) ?></b> and will only see <?= $isOperatorCtx ? 'operator' : 'that client&#39;s' ?> data.
+      To manage a different client&#39;s analysts, switch the <b>Viewing</b> selector (top-right) to that client first.
+    </div>
+  </div>
+  <?php endif; ?>
 
   <div class="flex items-center gap-2 bg-slate-900/60 border border-slate-800 rounded-xl p-3">
     <input x-model="q" type="text" placeholder="Search users…" class="bg-slate-800 border border-slate-700 rounded px-3 py-1.5 text-xs flex-1 min-w-[200px]">

@@ -122,7 +122,7 @@ function dashboard() {
     },
     ago(ts) {
       if (!ts) return '';
-      let d = this.now - ts; if (d < 0) d = 0;
+      let d = Math.floor(this.now - ts); if (d < 0) d = 0;
       if (d < 60) return d + 's ago';
       if (d < 3600) return Math.floor(d/60) + 'm ago';
       if (d < 86400) return Math.floor(d/3600) + 'h ago';
