@@ -50,7 +50,7 @@ ob_start();
       <div class="mt-3 max-h-72 overflow-auto font-mono text-[11px] space-y-1.5 pr-2">
         <template x-for="ev in stream" :key="ev.id">
           <div class="flex gap-3 border-b border-slate-800/60 pb-1.5">
-            <span class="text-slate-500" x-text="(ev.occurred_at||'').substring(11,19)"></span>
+            <span class="text-slate-500 tabular-nums whitespace-nowrap" :title="(ev.received_at||'')+' UTC'" x-text="ago(ev.recv_ts)"></span>
             <span :class="sevClass(ev.severity)" class="px-1.5 rounded text-[9px] font-bold uppercase" x-text="ev.severity"></span>
             <span class="text-cyan-400" x-text="ev.category"></span>
             <span class="text-slate-400 truncate" x-text="ev.src_ip || ''"></span>
@@ -101,7 +101,7 @@ ob_start();
 <script>
 function dashboard() {
   return {
-    stats: {risk:0}, stream: [],
+    stats: {risk:0}, stream: [], now: Math.floor(Date.now()/1000),
     get riskColor()  { return this.stats.risk >= 70 ? '#f43f5e' : this.stats.risk >= 30 ? '#f59e0b' : '#10b981'; },
     get riskLabel()  { return this.stats.risk >= 70 ? 'HIGH RISK' : this.stats.risk >= 30 ? 'MEDIUM' : 'LOW'; },
     get riskTextClass() { return this.stats.risk >= 70 ? 'text-rose-400' : this.stats.risk >= 30 ? 'text-amber-400' : 'text-emerald-400'; },
@@ -119,7 +119,19 @@ function dashboard() {
     sevClass(s) {
       return {CRITICAL:'bg-rose-500/20 text-rose-300 border border-rose-500/30',HIGH:'bg-amber-500/20 text-amber-300 border border-amber-500/30',MEDIUM:'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30',LOW:'bg-sky-500/20 text-sky-300 border border-sky-500/30',INFO:'bg-slate-500/20 text-slate-300 border border-slate-500/30'}[s] || 'bg-slate-500/20 text-slate-300';
     },
-    async init() { await this.refresh(); setInterval(() => this.refresh(), 5000); },
+    ago(ts) {
+      if (!ts) return '';
+      let d = this.now - ts; if (d < 0) d = 0;
+      if (d < 60) return d + 's ago';
+      if (d < 3600) return Math.floor(d/60) + 'm ago';
+      if (d < 86400) return Math.floor(d/3600) + 'h ago';
+      return Math.floor(d/86400) + 'd ago';
+    },
+    async init() {
+      await this.refresh();
+      setInterval(() => this.refresh(), 5000);
+      setInterval(() => { this.now = Math.floor(Date.now()/1000); }, 1000);
+    },
     async refresh() {
       try {
         const r = await fetch('/api/v1/dashboard/stats', {credentials:'same-origin'});

@@ -47,7 +47,7 @@ function buildStats(string $tid): array
     $topIp  = DB::all("SELECT src_ip, COUNT(*) AS c FROM events WHERE tenant_id=:t AND severity IN ('HIGH','CRITICAL') AND occurred_at >= NOW() - INTERVAL 24 HOUR AND src_ip IS NOT NULL GROUP BY src_ip ORDER BY c DESC LIMIT 10", ['t' => $tid]);
     $byHour = DB::all("SELECT DATE_FORMAT(occurred_at,'%Y-%m-%d %H:00') AS h, COUNT(*) AS c FROM events WHERE tenant_id=:t AND occurred_at >= NOW() - INTERVAL 24 HOUR GROUP BY h ORDER BY h ASC", ['t' => $tid]);
     // Live event feed (polled by the dashboard — SSE stream is disabled on this host)
-    $recentEvents = DB::all("SELECT id, occurred_at, severity, category, action, src_ip, source FROM events WHERE tenant_id=:t ORDER BY id DESC LIMIT 40", ['t' => $tid]);
+    $recentEvents = DB::all("SELECT id, received_at, UNIX_TIMESTAMP(received_at) AS recv_ts, occurred_at, severity, category, action, src_ip, source FROM events WHERE tenant_id=:t ORDER BY received_at DESC, id DESC LIMIT 40", ['t' => $tid]);
 
     return [
         'time'  => date('c'),
