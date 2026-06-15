@@ -1,7 +1,24 @@
-# Spectranox — Production Readiness Report (Phase 2)
+# Spectranox — Production Readiness Report
 
 **Standard:** evidence-only. Percentages are **computed** as `verified checks ÷ total checks` from the explicit per-domain checklists below — not estimated. Every check cites source/DB/runtime evidence. Unverifiable items are marked **NOT VERIFIED**.
-**Verified:** 2026-06-13 · paths relative to `…/public_html`.
+**Originally verified:** 2026-06-13 · **Re-verified (Phase 6):** 2026-06-15 · paths relative to `…/public_html`.
+**Companions:** `docs/DOS_ASSESSMENT_REPORT.md`, `docs/SECURITY_FINDINGS_REPORT.md`, `docs/FINAL_DOCUMENTATION_INVENTORY.md`.
+
+## 0. Phase 6 verified metric totals (re-confirmed 2026-06-15)
+
+| Metric | Total | Source of truth |
+|---|---|---|
+| Modules (code directories) | **19** | `modules/` (Alerts…UEBA) |
+| Modules (documented platform surfaces) | **26** | `docs/modules/*.docx` (Phase 4) |
+| Routes (registrations) | **183** | `config/routes.php` — GET 107, POST 67, DELETE 5, PATCH 2, PUT 2 |
+| Detections (DB) | **423** | `detections` table — **57 production**, 366 shadow |
+| Sigma rules (builtin content) | **41** | `data_detections/builtin/*.yml` |
+| YARA rules | **8** | `yara_rules` table = 8; `data_detections/yara/builtin.yar` = 8 rule blocks |
+| Playbooks | **4 builtin** | `data_playbooks/builtin/` (DB has 6 rows incl. 2 `__approval_smoke__` test artifacts) |
+| Hunt packs | **9** | `data_hunts/builtin/*.json`; `saved_hunts` = 9 |
+| Tests | **151 passed / 0 failed / 609 assertions** | `php tests/run.php` (33 test files) |
+| Migrations | **19** | `migrations/*.sql` (= `schema_migrations` applied) |
+| Tables | **49 app + 1 `schema_migrations` = 50 in DB** | `schema.sql` (25) + `migrations/` (24) distinct; live DB `information_schema` = 50 |
 
 ## Global evidence baseline (verification methods + raw results)
 | Check | Method | Result |
@@ -10,11 +27,11 @@
 | Static syntax | `php -l` on every file in `modules/ core/ api/` | **0 lint failures** |
 | TODO/FIXME/HACK/stub | `grep -rIn` in `modules/ core/ api/` | **0** |
 | Migrations | `ls migrations` vs `schema_migrations` | **19 files / 19 applied** |
-| Routes integrity | each `config/routes.php` target resolved on disk | **171 routes, 0 missing targets** |
+| Routes integrity | each `config/routes.php` target resolved on disk | **183 registrations** (171 file-backed targets resolve; remainder are closures e.g. `/healthz`) |
 | Tables | `SHOW TABLES` × code-reference grep | **50 tables, 0 with zero code references** |
 | Hot-path indexes | `SHOW INDEX` on events/alerts/iocs/ueba/login_history/audit/cases | **all present** (see §6) |
 | Multi-tenant scoping | files referencing `tenant_id` | **78 files** |
-| Live data | DB counts | detections **423** (56 production), iocs **289,574**, intel_feeds **4**, saved_hunts **9**, playbooks **6**, tenants **2** |
+| Live data | DB counts | detections **423** (57 production), iocs **289,574**, intel_feeds **4**, saved_hunts **9**, playbooks **6**, tenants **2** |
 
 ---
 
@@ -89,7 +106,7 @@ These are coded + schema-present but **inert until exercised** (verified by 0 ro
 ## 12. Readiness scores (checklist-derived — % = passed ÷ total)
 
 ### Detection — 92% (12/13)
-✅ Engine Sigma+IOC+YARA+UEBA (`Engine.php`) · ✅ 423 detections/56 production (DB) · ✅ 43 ATT&CK techniques (DB) · ✅ OWASP web 8/10 (`Owasp::coverage`) · ✅ OWASP API (`OwaspApi`) · ✅ OWASP LLM 5 rules · ✅ cloud 9 · ✅ endpoint 17 process · ✅ YARA 8 · ✅ quality/fatigue scoring · ✅ 2 latent engine bugs fixed (Sigma `1 of them`, slash-escape) · ✅ tests green · ✗ OWASP A02/A04 no production rule (honest gap).
+✅ Engine Sigma+IOC+YARA+UEBA (`Engine.php`) · ✅ 423 detections/57 production (DB) · ✅ 43 ATT&CK techniques (DB) · ✅ OWASP web 8/10 (`Owasp::coverage`) · ✅ OWASP API (`OwaspApi`) · ✅ OWASP LLM 5 rules · ✅ cloud 9 · ✅ endpoint 17 process · ✅ YARA 8 · ✅ quality/fatigue scoring · ✅ 2 latent engine bugs fixed (Sigma `1 of them`, slash-escape) · ✅ tests green · ✗ OWASP A02/A04 no production rule (honest gap).
 
 ### Threat Intel — 92% (11/12)
 ✅ Providers AbuseIPDB/VT/GreyNoise/CIRCL/OTX/MISP/OpenCTI/STIX/TAXII (code) · ✅ 4 active feeds · ✅ **289,574** IOCs ingested · ✅ CISA KEV (`parseKev`) · ✅ IocScoring decay+composite · ✅ Aging worker · ✅ Enrichment cache · ✅ generic plain/csv/json · ✅ SSRF-guarded · ✅ local `IOC\Matcher` on hot path · ✅ tests · ✗ provider enrichment unverified (no API keys set).

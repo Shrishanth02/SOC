@@ -168,7 +168,7 @@ Every table except `tenants`/`system_settings` is tenant-scoped; scope is held
 server-side (`core/Tenant.php`) and never read from the query string. MSSP
 operators get per-tenant **branding** (name/color/logo, applied live),
 **quotas** (events/day, users, assets — enforced at ingestion), **billing**,
-and **usage metering**, plus an MSSP rollup dashboard. See [docs/MSSP.md](docs/MSSP.md).
+and **usage metering**, plus an MSSP rollup dashboard. See [docs/archive/MSSP.md](docs/archive/MSSP.md).
 
 ## 10. Agent installation
 
@@ -179,7 +179,7 @@ python3 agents/endpoint/agent.py          # run under systemd / a Windows servic
 ```
 Windows: install Sysmon with `agents/endpoint/sysmon-config.xml` and enable
 PowerShell script-block logging. Linux: enable `auditd` (and `bpftrace` for
-eBPF). Full guide: [docs/ENDPOINT-AGENT.md](docs/ENDPOINT-AGENT.md).
+eBPF). Full guide: [docs/archive/ENDPOINT-AGENT.md](docs/archive/ENDPOINT-AGENT.md).
 
 ## 11. API usage examples
 
@@ -206,28 +206,28 @@ Full reference: [docs/API.md](docs/API.md).
 Sigma-compatible rules with versioning, **shadow/simulation** mode, a regression
 testing framework, dependency gating, performance scoring, and an ATT&CK
 coverage dashboard (`/detections/coverage`). See
-[docs/DETECTION-ENGINE.md](docs/DETECTION-ENGINE.md). Correlation 2.0
+[docs/archive/DETECTION-ENGINE.md](docs/archive/DETECTION-ENGINE.md). Correlation 2.0
 (kill-chain stories, entity graph, campaigns, actors) is documented in
-[docs/CORRELATION-ENGINE.md](docs/CORRELATION-ENGINE.md).
+[docs/archive/CORRELATION-ENGINE.md](docs/archive/CORRELATION-ENGINE.md).
 
 ## 13. SOAR
 
 Drag-free **visual playbook builder** (`/playbooks`) over a DAG engine, with
 response actions (block IP, disable user, isolate endpoint, kill process,
 quarantine file), ticketing (Jira/ServiceNow), and notifications
-(Slack/Teams/email/webhook). See [docs/SOAR.md](docs/SOAR.md).
+(Slack/Teams/email/webhook). See [docs/archive/SOAR.md](docs/archive/SOAR.md).
 
 ## 14. Threat intelligence
 
 Multi-source enrichment + reputation aggregation, IOC aging/scoring, STIX 2.x
 parser, TAXII 2.1 client, MISP/OpenCTI/GreyNoise/CIRCL connectors. See
-[docs/THREAT-INTEL.md](docs/THREAT-INTEL.md).
+[docs/archive/THREAT-INTEL.md](docs/archive/THREAT-INTEL.md).
 
 ## 15. UEBA
 
 Pure-PHP Isolation Forest, DBSCAN, and EWMA models; adaptive per-entity risk;
 account-takeover + insider-threat detectors; peer-group outliers (`/ueba`). See
-[docs/UEBA.md](docs/UEBA.md).
+[docs/archive/UEBA.md](docs/archive/UEBA.md).
 
 ## 16. AI Copilot
 
@@ -242,34 +242,44 @@ Argon2id passwords, TOTP MFA, **WebAuthn/passkeys**, risk-based auth
 refresh-token rotation, JWT key rotation; CSP/HSTS/XFO/secure cookies, CSRF
 double-submit, prepared-statements-only DB, **SSRF protection**, secret
 detection + dependency/supply-chain audit (`php cli/security_scan.php`), and an
-OWASP Top 10 attestation. See [docs/SECURITY-AUTH.md](docs/SECURITY-AUTH.md) and
-[docs/SECURITY-HARDENING.md](docs/SECURITY-HARDENING.md).
+OWASP Top 10 attestation. See [docs/archive/SECURITY-AUTH.md](docs/archive/SECURITY-AUTH.md) and
+[docs/archive/SECURITY-HARDENING.md](docs/archive/SECURITY-HARDENING.md).
 
 ## 18. Diagrams
 
 ASCII architecture above; the ATT&CK coverage matrix (`/detections/coverage`),
 attack-surface graph (`/attack-surface`), entity graph (`/correlation`), and
-threat map (`/geomap`) render live in-app. Full per-area docs:
+threat map (`/geomap`) render live in-app.
+
+> **Canonical documentation:** the authoritative per-module guides are the 26 Word
+> documents in [`docs/modules/`](docs/modules/) (Overview, Architecture, Data Flow,
+> Navigation, User/Analyst/Administrator guides, Best Practices, Troubleshooting,
+> Security, Operations, Common Mistakes, FAQ). See
+> [`docs/FINAL_DOCUMENTATION_INVENTORY.md`](docs/FINAL_DOCUMENTATION_INVENTORY.md)
+> for the complete map. The per-area notes below are historical design records
+> retained under [`docs/archive/`](docs/archive/).
+
+Full per-area design notes (archived):
 
 | Area | Doc |
 |------|-----|
-| Auth & sessions | [SECURITY-AUTH.md](docs/SECURITY-AUTH.md) |
-| Detection engine | [DETECTION-ENGINE.md](docs/DETECTION-ENGINE.md) |
-| Correlation | [CORRELATION-ENGINE.md](docs/CORRELATION-ENGINE.md) |
-| UEBA | [UEBA.md](docs/UEBA.md) |
-| Data lake | [DATA-LAKE.md](docs/DATA-LAKE.md) |
-| Endpoint agent | [ENDPOINT-AGENT.md](docs/ENDPOINT-AGENT.md) |
-| Threat intel | [THREAT-INTEL.md](docs/THREAT-INTEL.md) |
-| Threat hunting | [THREAT-HUNTING.md](docs/THREAT-HUNTING.md) |
-| SOAR | [SOAR.md](docs/SOAR.md) |
-| Case management | [CASE-MANAGEMENT.md](docs/CASE-MANAGEMENT.md) |
-| ASM | [ASSET-ASM.md](docs/ASSET-ASM.md) |
-| Dashboards | [DASHBOARDS.md](docs/DASHBOARDS.md) |
-| MSSP | [MSSP.md](docs/MSSP.md) |
-| Integrations | [INTEGRATIONS.md](docs/INTEGRATIONS.md) |
-| Security hardening | [SECURITY-HARDENING.md](docs/SECURITY-HARDENING.md) |
-| Performance & scale | [PERFORMANCE-SCALE.md](docs/PERFORMANCE-SCALE.md) |
-| Compliance | [COMPLIANCE.md](docs/COMPLIANCE.md) |
+| Auth & sessions | [SECURITY-AUTH.md](docs/archive/SECURITY-AUTH.md) |
+| Detection engine | [DETECTION-ENGINE.md](docs/archive/DETECTION-ENGINE.md) |
+| Correlation | [CORRELATION-ENGINE.md](docs/archive/CORRELATION-ENGINE.md) |
+| UEBA | [UEBA.md](docs/archive/UEBA.md) |
+| Data lake | [DATA-LAKE.md](docs/archive/DATA-LAKE.md) |
+| Endpoint agent | [ENDPOINT-AGENT.md](docs/archive/ENDPOINT-AGENT.md) |
+| Threat intel | [THREAT-INTEL.md](docs/archive/THREAT-INTEL.md) |
+| Threat hunting | [THREAT-HUNTING.md](docs/archive/THREAT-HUNTING.md) |
+| SOAR | [SOAR.md](docs/archive/SOAR.md) |
+| Case management | [CASE-MANAGEMENT.md](docs/archive/CASE-MANAGEMENT.md) |
+| ASM | [ASSET-ASM.md](docs/archive/ASSET-ASM.md) |
+| Dashboards | [DASHBOARDS.md](docs/archive/DASHBOARDS.md) |
+| MSSP | [MSSP.md](docs/archive/MSSP.md) |
+| Integrations | [INTEGRATIONS.md](docs/archive/INTEGRATIONS.md) |
+| Security hardening | [SECURITY-HARDENING.md](docs/archive/SECURITY-HARDENING.md) |
+| Performance & scale | [PERFORMANCE-SCALE.md](docs/archive/PERFORMANCE-SCALE.md) |
+| Compliance | [COMPLIANCE.md](docs/archive/COMPLIANCE.md) |
 | Migrations | [DATABASE_MIGRATION_SUMMARY.md](DATABASE_MIGRATION_SUMMARY.md) |
 | Deploy/validate | [DEPLOYMENT_TEST_PLAN.md](DEPLOYMENT_TEST_PLAN.md) |
 | Upgrade guide | [UPGRADING.md](docs/UPGRADING.md) |
@@ -290,7 +300,7 @@ threat map (`/geomap`) render live in-app. Full per-area docs:
   Redis, Kafka are optional scale-out (`Require VPS/Container Infrastructure`).
 - **How big can it go?** Single-host handles small/mid volume; switch
   `SEARCH_DRIVER=opensearch` + `QUEUE_DRIVER=redis|kafka` and add workers for
-  10M–50M+ events/day (see [PERFORMANCE-SCALE.md](docs/PERFORMANCE-SCALE.md)).
+  10M–50M+ events/day (see [PERFORMANCE-SCALE.md](docs/archive/PERFORMANCE-SCALE.md)).
 - **Any third-party dependencies?** Zero Composer packages; only standard PHP
   extensions.
 
