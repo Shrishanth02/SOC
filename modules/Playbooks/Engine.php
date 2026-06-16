@@ -179,6 +179,10 @@ final class Engine
                 $root = array_shift($parts);
                 $cur = $root === 'steps' ? $state['steps'] : ($ctx[$root] ?? null);
                 foreach ($parts as $p) {
+                    // Some context fields (e.g. alert.entities) are JSON-encoded
+                    // strings; decode on the fly so nested paths like
+                    // alert.entities.ips.0 resolve instead of leaving a literal.
+                    if (is_string($cur)) { $dec = json_decode($cur, true); if (is_array($dec)) $cur = $dec; }
                     if (is_array($cur) && array_key_exists($p, $cur)) $cur = $cur[$p];
                     elseif (is_array($cur) && ctype_digit($p))        $cur = $cur[(int)$p] ?? null;
                     else return $m[0];

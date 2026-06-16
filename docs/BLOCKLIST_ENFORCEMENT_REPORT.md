@@ -110,15 +110,51 @@ client site within one cache window, auto-expiring at the block's TTL.
 
 ---
 
-## 7. Pre-existing issue found (NOT changed — out of scope)
+## 7. Block IP workflow audit + root-cause fix (`${alert.entities.ips.0}`)
 
-While testing, the `blocklist` table contained rows whose `ip_address` was the **literal**
-`${alert.entities.ips.0}` (an unsubstituted playbook variable). This means the existing
-**Block IP playbook** can store a placeholder instead of the real IP in some invocations —
-so end-to-end blocking via that button may write a non-matching value. Per the task
-constraints I did **not** modify that existing write path. **Recommended next step:** fix the
-playbook variable substitution (or have the alert "Block primary IP" pass the resolved IP
-directly) so the value written is always a real address. I can implement that on request.
+**Symptom:** some `blocklist` rows stored the literal `${alert.entities.ips.0}` instead of an IP.
+
+**Audit (full chain):**
+1. *Entity extraction* — `Detection\Engine::entitiesFromEvent()` builds
+   `['ips'=>[src_ip,dst_ip], 'users'=>…, 'hosts'=>…, …]`. ✅ correct.
+2. *Entities structure* — `Alerts\Manager` stores it as **`json_encode($entities)`**, so on the
+   alert row `entities` is a **JSON string**, e.g. `{"ips":["1.2.3.4"], …}`.
+3. *Playbook substitution* — `Playbooks\Engine::resolveInputs()` resolves `${alert.entities.ips.0}`
+   by splitting on `.` and walking the path. **Root cause:** at the `entities` step `$cur` becomes
+   the JSON **string**; the next step checks `is_array($cur)` (false for a string) and returns the
+   unresolved literal `$m[0]`. The resolver could not descend into a JSON-encoded field.
+4. *`a_block_ip`* — took `$i['ip']` and inserted it **without validation**, so the literal was persisted.
+5–6. *Insert / mapping* — the literal reached `blocklist.ip_address`, which can never match a real IP.
+
+**Fix (root cause, `modules/Playbooks/Engine.php`):** in `resolveInputs`, decode a JSON-string
+segment on the fly while traversing:
+```php
+if (is_string($cur)) { $dec = json_decode($cur, true); if (is_array($dec)) $cur = $dec; }
+```
+So `alert.entities` (string) is decoded → `ips` → `0` resolves to the real IP. This fixes
+`block_ip`, `enrich_ip`, `notify_slack` and any other `${alert.entities.*}` usage.
+
+**Fix (defense in depth, `modules/Playbooks/Actions.php::a_block_ip`):** reject non-IPs so a
+placeholder can never be stored again:
+```php
+if (!filter_var($ip, FILTER_VALIDATE_IP)) return ['error' => 'invalid_ip', 'ip' => $ip];
+```
+
+**Before → after:** before, the button could write `${alert.entities.ips.0}` (no enforcement
+possible). After, the same playbook run writes the **real IP**, and any malformed value is
+rejected (nothing stored). Pre-existing garbage rows were purged.
+
+**End-to-end validation (real attacker IP `198.51.100.50`, then purged):**
+```
+attack ingested (HTTP 200)
+→ ALERT "SQL Injection Detected", entities = {"ips":["198.51.100.50"], …}  (JSON string)
+→ ran the "Block IP" playbook (real path, context = the alert row)
+→ BLOCKLIST ROW: ip_address="198.51.100.50", reason="Blocked from alert 01KV7HSJ…"  (both ${} resolved)
+→ GET /api/v1/blocklist → {"blocked":["198.51.100.50"]}
+→ sensor enforce: 198.51.100.50 → HTTP 403 BLOCKED; 1.1.1.1 → allowed
+```
+Unit checks: `resolveInputs` resolves the IP and `${alert.id}`; `a_block_ip` rejects the literal
+(nothing stored). Full suite: **160 passed / 0 failed**. No detections/alerts modified.
 
 ---
 

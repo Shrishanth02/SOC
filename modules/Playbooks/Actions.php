@@ -87,6 +87,8 @@ final class Actions
         $reason = $i['reason'] ?? 'Playbook auto-block';
         $tid = $ctx['alert']['tenant_id'] ?? ($i['tenant_id'] ?? null);
         if (!$ip || !$tid) return ['error' => 'missing_args'];
+        // Never store a non-IP (e.g. an unresolved ${...} placeholder) in the blocklist.
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) return ['error' => 'invalid_ip', 'ip' => $ip];
         DB::run("REPLACE INTO blocklist (tenant_id, ip_address, reason, expires_at) VALUES (:t, :ip, :r, :e)", [
             't' => $tid, 'ip' => $ip, 'r' => $reason,
             'e' => date('Y-m-d H:i:s', time() + $ttl * 60),
