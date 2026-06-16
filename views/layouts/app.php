@@ -153,7 +153,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.4-1.4A2 2 0 0118 14.2V11a6 6 0 10-12 0v3.2a2 2 0 01-.6 1.4L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
             <span x-show="unread>0" x-text="unread>99?'99+':unread" class="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 grid place-items-center rounded-full bg-rose-500 text-white text-[9px] font-bold"></span>
           </button>
-          <div x-show="open" x-cloak @click.outside="open=false" class="fixed right-3 top-14 w-96 max-w-[calc(100vw-1.5rem)] max-h-[70vh] overflow-auto bg-slate-900 border border-slate-700 rounded-xl shadow-2xl z-50 text-sm">
+          <div x-show="open" x-cloak @click.outside="open=false" style="position:fixed;top:56px;right:12px;width:384px;max-width:calc(100vw - 24px);max-height:70vh;overflow:auto;z-index:60;" class="overflow-auto bg-slate-900 border border-slate-700 rounded-xl shadow-2xl text-sm">
             <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 sticky top-0 bg-slate-900">
               <div class="font-semibold text-white">Notifications <span class="text-slate-500" x-show="unread>0" x-text="'('+unread+')'"></span></div>
               <div class="flex items-center gap-2">
