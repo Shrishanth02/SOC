@@ -136,12 +136,11 @@ function alertDetail(id) {
       if (c.id) window.location = '/cases/' + c.id;
     },
     async blockIp() {
-      const ip = (this.entities.ips||[])[0]; if (!ip) return alert('No IP');
-      const pb = await fetch('/api/v1/playbooks', {credentials:'same-origin'}); const pbs = await pb.json();
-      const blockPB = (pbs.playbooks||[]).find(p => p.name === 'Block IP');
-      if (!blockPB) return alert('No "Block IP" playbook found. Seed it via cli/seed.php.');
-      await fetch('/api/v1/playbooks/' + blockPB.id + '/run', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({alert: this.alert})});
-      alert('Block requested.');
+      const ip = (this.entities.ips||[])[0]; if (!ip) return alert('No IP on this alert.');
+      if (!confirm('Block ' + ip + ' for this client (24h)?\n\nThe client sensor will return HTTP 403 to this IP.')) return;
+      const r = await fetch('/api/v1/blocklist/block', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({alert_id: id, ip})});
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) alert('Blocked ' + ip + ' (active ~' + Math.round((j.expires_in_minutes||1440)/60) + 'h).'); else alert('Block failed: ' + (j.error || j.reason || r.status));
     },
     huntField(k) { return {ips:'src_ip', users:'user_name', hosts:'host_name', hashes:'file_hash_sha256', domains:'http_url', urls:'http_url'}[k] || ''; },
     fmtLocal(ts) { if (!ts) return '—'; const d=new Date(ts*1000), p=n=>String(n).padStart(2,'0'), M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return p(d.getDate())+' '+M[d.getMonth()]+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); },

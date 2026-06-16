@@ -26,7 +26,7 @@ header('Content-Type: application/json');
 $action = $_GET['action'] ?? 'feed';
 
 // ─────────── Management actions (signed-in operators) ───────────
-if ($action === 'list' || $action === 'unblock') {
+if ($action === 'list' || $action === 'unblock' || $action === 'block') {
     if (!Auth::check()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
     Auth::require('alert.read');
     $tid      = Tenant::require();
@@ -34,6 +34,36 @@ if ($action === 'list' || $action === 'unblock') {
     $home     = (string)(Auth::user()['tenant_id'] ?? '');
     $selT     = $_SESSION['active_tenant'] ?? '';
     $allAdmin = $isSuper && ($selT === '' || $selT === 'self' || $selT === $home);
+
+    // Block an IP — used by every "Block IP" button (alerts list + alert detail).
+    // The block is saved to the ALERT'S tenant (resolved server-side), so it always
+    // lands in the right client's blocklist regardless of the current view.
+    if ($action === 'block') {
+        Auth::require('playbook.run');
+        if (!Csrf::check($request->header('x-csrf-token'))) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $body    = $request->json() ?: [];
+        $alertId = trim((string)($body['alert_id'] ?? ''));
+        $ip      = trim((string)($body['ip'] ?? ''));
+        $btid    = $tid;
+        if ($alertId !== '') {
+            $al = $allAdmin
+                ? DB::first("SELECT tenant_id, entities FROM alerts WHERE id = :i", ['i' => $alertId])
+                : DB::first("SELECT tenant_id, entities FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $alertId, 't' => $tid]);
+            if (!$al) { http_response_code(404); echo json_encode(['error' => 'alert_not_found']); return; }
+            $btid = (string)$al['tenant_id'];
+            if ($ip === '') { $ents = json_decode((string)$al['entities'], true) ?: []; $ip = (string)($ents['ips'][0] ?? ''); }
+        }
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) { http_response_code(422); echo json_encode(['error' => 'invalid_ip', 'ip' => $ip]); return; }
+        $ttl = (int)($body['ttl_minutes'] ?? 1440);   // default 24h for deliberate UI blocks
+        $exp = date('Y-m-d H:i:s', time() + max(1, $ttl) * 60);
+        DB::run(
+            "REPLACE INTO blocklist (tenant_id, ip_address, reason, blocked_by, expires_at) VALUES (:t, :ip, :r, :by, :e)",
+            ['t' => $btid, 'ip' => $ip, 'r' => 'Blocked from alert ' . ($alertId ?: '(manual)'), 'by' => (Auth::user()['id'] ?? null), 'e' => $exp]
+        );
+        Audit::log('response.ip_blocked', 'ip', $ip, 'success', ['tenant_id' => $btid, 'alert_id' => $alertId, 'ttl_minutes' => $ttl]);
+        echo json_encode(['ok' => true, 'ip' => $ip, 'expires_in_minutes' => $ttl]);
+        return;
+    }
 
     if ($action === 'list') {
         if ($allAdmin) {

@@ -310,7 +310,24 @@ if ($SPECTRA['blocklist_url'] !== '' && $clientIp !== '' && function_exists('cur
         else                                 @file_put_contents($blFile, '{"blocked":[]}', LOCK_EX);
     }
     $bl = is_file($blFile) ? (json_decode((string) @file_get_contents($blFile), true) ?: []) : [];
-    if (!empty($bl['blocked']) && is_array($bl['blocked']) && in_array($clientIp, $bl['blocked'], true)) {
+    // Match the client IP against the block list. Beyond an exact match we also
+    // honour CIDR entries (e.g. 1.2.3.0/24) and — critically — collapse IPv6 to
+    // its /64 network so a blocked IPv6 still matches after privacy-extension
+    // address rotation (same device, changing low 64 bits). Mirrors the /64 logic
+    // used for rate-limiting (spectra_rate_key).
+    $blocked = (!empty($bl['blocked']) && is_array($bl['blocked'])) ? $bl['blocked'] : [];
+    $clientV6 = (strpos($clientIp, ':') !== false) ? @inet_pton($clientIp) : false;
+    $blockHit = false;
+    foreach ($blocked as $b) {
+        if (!is_string($b) || $b === '') continue;
+        if ($b === $clientIp) { $blockHit = true; break; }                              // exact IPv4/IPv6
+        if (strpos($b, '/') !== false && spectra_ip_in_cidr($clientIp, $b)) { $blockHit = true; break; } // CIDR entry
+        if ($clientV6 !== false && strlen($clientV6) === 16 && strpos($b, ':') !== false && strpos($b, '/') === false) {
+            $bb = @inet_pton($b);                                                        // IPv6 → same /64?
+            if ($bb !== false && strlen($bb) === 16 && substr($bb, 0, 8) === substr($clientV6, 0, 8)) { $blockHit = true; break; }
+        }
+    }
+    if ($blockHit) {
         // Log the local block event (always-on, independent of SPECTRA_DEBUG) so
         // every enforced 403 is recorded on the client server for audit.
         @file_put_contents($SPECTRA['state_dir'] . '/blocklist_hits.log',

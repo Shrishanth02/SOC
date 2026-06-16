@@ -93,7 +93,7 @@ ob_start();
             <td class="text-right"><span :class="statusClass(a.status)" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="a.status || 'open'"></span></td>
             <td class="text-right pr-4 space-x-1" @click.stop>
               <button @click="ack(a.id)" x-show="a.status !== 'closed'" title="Acknowledge" class="p-1 text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 rounded"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></button>
-              <button @click="blockIp(a.src_ip)" x-show="a.src_ip" title="Block IP" class="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 11-12.73 0M12 2v10"/></svg></button>
+              <button @click="blockIp(a)" x-show="a.src_ip" title="Block IP (sensor 403)" class="p-1 text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 rounded"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 11-12.73 0M12 2v10"/></svg></button>
               <button @click="openCase(a.id)" title="Open case" class="p-1 text-slate-400 hover:text-amber-400 hover:bg-amber-500/10 rounded"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 4h6a2 2 0 012 2v2h4v12a2 2 0 01-2 2H5a2 2 0 01-2-2V8h4V6a2 2 0 012-2z"/></svg></button>
             </td>
           </tr>
@@ -133,7 +133,13 @@ function alertsIndex() {
     toggleOne(id) { this.selected.has(id) ? this.selected.delete(id) : this.selected.add(id); this.selected = new Set(this.selected); },
     async ack(id) { await fetch('/api/v1/alerts/'+id+'/ack', { method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin' }); this.reload(); },
     async bulkAck() { if (!confirm('Ack '+this.selected.size+'?')) return; for (const id of this.selected) await this.ack(id); this.selected = new Set(); },
-    async blockIp(ip) { if (!ip || !confirm('Block '+ip+' globally?')) return; await fetch('/api/v1/iocs', {method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({kind:'ip',value:ip,action:'block'})}); alert('Blocked.'); },
+    async blockIp(a) {
+      const ip = a && a.src_ip ? a.src_ip : a;
+      if (!ip || !confirm('Block ' + ip + ' for this client (24h)?\n\nThe client sensor will return HTTP 403 to this IP.')) return;
+      const r = await fetch('/api/v1/blocklist/block', {method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({alert_id: (a && a.id) ? a.id : null, ip})});
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) alert('Blocked ' + ip + ' (active ~' + Math.round((j.expires_in_minutes||1440)/60) + 'h).'); else alert('Block failed: ' + (j.error || j.reason || r.status));
+    },
     async openCase(alertId) { const r=await fetch('/api/v1/cases',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({from_alert:alertId})}); if(r.ok){const j=await r.json(); window.location='/cases/'+j.id;} },
     exportCsv() { const cols=['id','client','severity','title','src_ip','mitre_technique','hit_count','risk_score','status','first_seen']; const csv=[cols.join(',')].concat(this.items.map(a=>cols.map(c=>JSON.stringify(a[c]??'')).join(','))).join('\n'); const b=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='alerts-'+Date.now()+'.csv'; a.click(); },
     sevClass(s) { return {CRITICAL:'bg-rose-500/20 text-rose-300 border border-rose-500/40',HIGH:'bg-amber-500/20 text-amber-300 border border-amber-500/40',MEDIUM:'bg-yellow-500/20 text-yellow-300 border border-yellow-500/40',LOW:'bg-sky-500/20 text-sky-300 border border-sky-500/40',INFO:'bg-slate-500/20 text-slate-300 border border-slate-500/40'}[s]||'bg-slate-500/20 text-slate-300'; },
