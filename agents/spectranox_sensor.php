@@ -58,7 +58,7 @@ $SPECTRA = [
     'dos_severe'        => (int)$spectra_cfg('SPECTRA_DOS_SEVERE', 500),
     'timeout'           => 8,
     'debug'             => (string)$spectra_cfg('SPECTRA_DEBUG', '1') === '1',  // set 0 in production
-    'blocklist_url'     => (string)$spectra_cfg('SPECTRA_BLOCKLIST_URL', ''),   // empty = disabled (endpoint optional)
+    'blocklist_url'     => (string)$spectra_cfg('SPECTRA_BLOCKLIST_URL', 'https://socastra.spectranox.com/api/v1/blocklist'),   // SOC blocklist enforcement on by default; override/empty to disable
     'block_ttl'         => (int)$spectra_cfg('SPECTRA_BLOCK_TTL', 60),
     'trusted_proxies'   => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_TRUSTED_PROXIES', ''))))),
     'disable_paths'     => array_values(array_filter(array_map('trim', explode(',', (string)$spectra_cfg('SPECTRA_DISABLE_PATHS', ''))))),
