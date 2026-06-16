@@ -53,6 +53,13 @@ switch ($action) {
         echo json_encode(['ok' => true, 'acknowledged' => Inbox::acknowledgeAll($scope, $uid)]);
         return;
 
+    case 'clear':
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $removed = Inbox::clear($scope);
+        Audit::log('notify.cleared', 'tenant', $scope ?? 'fleet', 'success', ['removed' => $removed]);
+        echo json_encode(['ok' => true, 'removed' => $removed]);
+        return;
+
     case 'prefs':
         echo json_encode(['prefs' => $uid ? Inbox::prefs($uid) : []]);
         return;

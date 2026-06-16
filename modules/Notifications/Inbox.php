@@ -143,6 +143,20 @@ final class Inbox
             ['u' => $userId, 't' => $tenantId])->rowCount();
     }
 
+    /**
+     * Clear (delete) notifications from the feed. $tenantId === null = fleet
+     * (super_admin) clears all clients; otherwise strictly the current tenant.
+     * This removes only the derived in-app notification rows — the underlying
+     * alerts in the `alerts` table are never touched. Returns rows removed.
+     */
+    public static function clear(?string $tenantId): int
+    {
+        if ($tenantId === null) {
+            return DB::run("DELETE FROM notifications")->rowCount();
+        }
+        return DB::run("DELETE FROM notifications WHERE tenant_id = :t", ['t' => $tenantId])->rowCount();
+    }
+
     // ───────────────────────── per-user preferences ─────────────────────────
 
     public static function prefs(string $userId): array

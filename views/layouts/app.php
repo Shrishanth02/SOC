@@ -159,6 +159,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
               <div class="font-semibold text-white">Notifications <span class="text-slate-500" x-show="unread>0" x-text="'('+unread+')'"></span></div>
               <div class="flex items-center gap-2">
                 <button @click="ackAll()" x-show="unread>0" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">Mark all read</button>
+                <button @click="clearAll()" x-show="items.length>0" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 text-slate-300" title="Remove all notifications from this panel (alerts are not deleted)">Clear all</button>
                 <button @click="prefsOpen=!prefsOpen" class="text-slate-400 hover:text-cyan-300" title="Settings"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 008 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H2a2 2 0 110-4h.09A1.65 1.65 0 003.6 8a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H8a1.65 1.65 0 001-1.51V2a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V8a1.65 1.65 0 001.51 1H22a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
               </div>
             </div>
@@ -309,6 +310,7 @@ function notifBell(){
     openAlert(n){ if(n.alert_id) location.assign('/alerts/'+n.alert_id); },
     async ack(n){ try{ await fetch('/api/v1/notifications/'+encodeURIComponent(n.id)+'/ack',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} n.status='acknowledged'; this.unread=Math.max(0,this.unread-1); },
     async ackAll(){ try{ await fetch('/api/v1/notifications/ack-all',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} this.items.forEach(n=>n.status='acknowledged'); this.unread=0; },
+    async clearAll(){ if(!confirm('Clear all notifications from this panel?\n\nThis only empties the notification feed — the underlying alerts are NOT deleted and remain on the Alerts page.')) return; try{ await fetch('/api/v1/notifications/clear',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} this.items=[]; this.unread=0; this.seen=new Set(); },
     async savePrefs(){ try{ await fetch('/api/v1/notifications/prefs',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({sound_critical:this.prefs.sound_critical?1:0, sound_high:this.prefs.sound_high?1:0, browser:this.prefs.browser?1:0, email:this.prefs.email?1:0})}); }catch(e){} },
     async toggleBrowser(){
       if(this.prefs.browser && ('Notification' in window)){

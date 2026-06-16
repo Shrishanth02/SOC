@@ -199,6 +199,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     // SOC notification system (in-app feed + per-user preferences)
     $r->get('/notifications',          'api/v1/notifications.php');
     $r->post('/notifications/ack-all', 'api/v1/notifications.php?action=ack_all');
+    $r->post('/notifications/clear',   'api/v1/notifications.php?action=clear');
     $r->post('/notifications/{id}/ack','api/v1/notifications.php?action=ack');
     $r->get('/notifications/prefs',    'api/v1/notifications.php?action=prefs');
     $r->post('/notifications/prefs',   'api/v1/notifications.php?action=save_prefs');
