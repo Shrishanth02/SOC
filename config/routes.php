@@ -77,6 +77,9 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     $r->post('/integrations/ingest',   'api/v1/integrations.php?action=ingest');
     $r->get('/integrations/catalog',   'api/v1/integrations.php?action=catalog');
 
+    // Blocklist enforcement — sensors pull their tenant's active IP blocks (API-key auth)
+    $r->get('/blocklist',              'api/v1/blocklist.php');
+
     // Agent
     $r->post('/agent/heartbeat',       'api/v1/agent.php?action=heartbeat');
     $r->post('/agent/telemetry',       'api/v1/agent.php?action=telemetry');

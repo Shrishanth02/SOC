@@ -311,6 +311,13 @@ if ($SPECTRA['blocklist_url'] !== '' && $clientIp !== '' && function_exists('cur
     }
     $bl = is_file($blFile) ? (json_decode((string) @file_get_contents($blFile), true) ?: []) : [];
     if (!empty($bl['blocked']) && is_array($bl['blocked']) && in_array($clientIp, $bl['blocked'], true)) {
+        // Log the local block event (always-on, independent of SPECTRA_DEBUG) so
+        // every enforced 403 is recorded on the client server for audit.
+        @file_put_contents($SPECTRA['state_dir'] . '/blocklist_hits.log',
+            date('c') . ' BLOCK ip=' . $clientIp . ' uri=' . ($_SERVER['REQUEST_URI'] ?? '')
+            . ' ua=' . substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 120) . "\n",
+            FILE_APPEND | LOCK_EX);
+        spectra_dbg($SPECTRA['debug'], 'LOCAL-BLOCK enforced ip=' . $clientIp);
         http_response_code(403);
         header('X-Spectra-Blocked: ip');
         echo "Request blocked by Spectranox SOC.\n";
