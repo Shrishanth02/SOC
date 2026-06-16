@@ -13,7 +13,6 @@ ob_start();
     </div>
     <div class="flex items-center gap-3">
       <input x-model="search" type="text" placeholder="Filter clients…" class="hidden md:block bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs w-48 focus:outline-none focus:border-cyan-500">
-      <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" title="Live"></span>
     </div>
   </div>
 

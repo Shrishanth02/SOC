@@ -29,7 +29,7 @@ ob_start();
     <div class="flex items-center gap-2">
       <div class="relative flex-1">
         <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg>
-        <input x-model="query" @keydown.enter.prevent="search()" type="text" spellcheck="false" x-show="mode!=='sigma'"
+        <input x-model="query" @keydown.enter.prevent="search()" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" x-show="mode!=='sigma'"
                :placeholder="placeholder()"
                class="w-full h-11 bg-slate-950 border border-slate-700 rounded-lg pl-9 pr-3 text-sm font-mono text-slate-200 focus:outline-none focus:border-cyan-500">
       </div>
