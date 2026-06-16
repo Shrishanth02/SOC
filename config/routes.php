@@ -43,6 +43,7 @@ $router->group(['middleware' => ['auth']], function (Router $r) {
     $r->get('/ueba',                   'views/ueba.php');
     $r->get('/datalake',               'views/datalake.php');
     $r->get('/attack-surface',         'views/attacksurface.php');
+    $r->get('/blocklist',              'views/blocklist.php');
     $r->get('/detections',             'views/detections/index.php');
     $r->get('/detections/new',         'views/detections/editor.php');
     $r->get('/detections/coverage',    'views/detections/coverage.php');
@@ -79,6 +80,9 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
 
     // Blocklist enforcement — sensors pull their tenant's active IP blocks (API-key auth)
     $r->get('/blocklist',              'api/v1/blocklist.php');
+    // Blocklist management (signed-in operators)
+    $r->get('/blocklist/list',         'api/v1/blocklist.php?action=list');
+    $r->post('/blocklist/unblock',     'api/v1/blocklist.php?action=unblock');
 
     // Agent
     $r->post('/agent/heartbeat',       'api/v1/agent.php?action=heartbeat');

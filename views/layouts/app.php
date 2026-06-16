@@ -77,6 +77,7 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
         ['/ueba',        'UEBA Risk',       'M16 7a4 4 0 11-8 0 4 4 0 018 0z M4 21v-1a5 5 0 015-5h6a5 5 0 015 5v1 M12 11v3 M12 16h.01'],
         ['/datalake',    'Data Lake',       'M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7 M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
         ['/attack-surface', 'Attack Surface', 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z M9 12l2 2 4-4'],
+        ['/blocklist',   'Blocklist',       'M18.36 6.64A9 9 0 1 1 5.64 19.36 9 9 0 0 1 18.36 6.64z M5.64 5.64l12.72 12.72'],
         ['/playbooks',   'Automation',      'M4 6h16M4 12h16M4 18h7'],
         ['/ai',          'AI Copilot',      'M12 8V4m0 16v-4m-4-4H4m16 0h-4M7.05 7.05L4.22 4.22M19.78 19.78l-2.83-2.83M7.05 16.95l-2.83 2.83M19.78 4.22l-2.83 2.83'],
         ['/compliance',  'Compliance',      'M9 12l2 2 4-4m5.5 2A8.38 8.38 0 0112 21a8.5 8.5 0 110-17 8.38 8.38 0 018.5 8.5z'],
