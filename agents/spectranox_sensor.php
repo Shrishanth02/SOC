@@ -1,7 +1,7 @@
 <?php
 /**
  * ╔══════════════════════════════════════════════════════════════════════════╗
- * ║                  Spectranox Web Sensor v3.3 — Enterprise                  ║
+ * ║                  Spectranox Web Sensor v3.4 — Enterprise                  ║
  * ╠══════════════════════════════════════════════════════════════════════════╣
  * ║  Drop-in WAF + telemetry agent for PHP web apps.                          ║
  * ║  Install via auto_prepend_file (.htaccess / php.ini / .user.ini):         ║

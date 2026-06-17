@@ -54,14 +54,27 @@ if ($action === 'list' || $action === 'unblock' || $action === 'block') {
             if ($ip === '') { $ents = json_decode((string)$al['entities'], true) ?: []; $ip = (string)($ents['ips'][0] ?? ''); }
         }
         if (!filter_var($ip, FILTER_VALIDATE_IP)) { http_response_code(422); echo json_encode(['error' => 'invalid_ip', 'ip' => $ip]); return; }
+        // Mobile/residential IPv6 (Jio, Airtel, most carriers) rotates the low 64 bits
+        // on every connection, so a single address never recurs — an exact block can
+        // never catch the attacker again. Block the whole /64 network (the per-subscriber
+        // allocation unit) so the rotating attacker stays blocked. IPv4 is blocked exact.
+        $blockIp = $ip;
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $bin = @inet_pton($ip);
+            if ($bin !== false && strlen($bin) === 16) {
+                $net = @inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8));
+                if ($net !== false) { $blockIp = $net . '/64'; }
+            }
+        }
         $ttl = (int)($body['ttl_minutes'] ?? 1440);   // default 24h for deliberate UI blocks
         $exp = date('Y-m-d H:i:s', time() + max(1, $ttl) * 60);
+        $reason = 'Blocked from alert ' . ($alertId ?: '(manual)') . ($blockIp !== $ip ? ' — IPv6 /64 of ' . $ip : '');
         DB::run(
             "REPLACE INTO blocklist (tenant_id, ip_address, reason, blocked_by, expires_at) VALUES (:t, :ip, :r, :by, :e)",
-            ['t' => $btid, 'ip' => $ip, 'r' => 'Blocked from alert ' . ($alertId ?: '(manual)'), 'by' => (Auth::user()['id'] ?? null), 'e' => $exp]
+            ['t' => $btid, 'ip' => $blockIp, 'r' => $reason, 'by' => (Auth::user()['id'] ?? null), 'e' => $exp]
         );
-        Audit::log('response.ip_blocked', 'ip', $ip, 'success', ['tenant_id' => $btid, 'alert_id' => $alertId, 'ttl_minutes' => $ttl]);
-        echo json_encode(['ok' => true, 'ip' => $ip, 'expires_in_minutes' => $ttl]);
+        Audit::log('response.ip_blocked', 'ip', $blockIp, 'success', ['tenant_id' => $btid, 'alert_id' => $alertId, 'ttl_minutes' => $ttl, 'source_ip' => $ip]);
+        echo json_encode(['ok' => true, 'ip' => $blockIp, 'source_ip' => $ip, 'expires_in_minutes' => $ttl]);
         return;
     }
 
