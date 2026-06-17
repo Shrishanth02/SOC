@@ -636,7 +636,7 @@ function spectra_post(string $url, string $apiKey, array $event, int $timeout, s
             'X-API-Key: ' . $apiKey,
             'X-Spectra-Timestamp: ' . $ts,
             'X-Spectra-Signature: sha256=' . $sig,
-            'X-Spectra-Sensor: web/3.3',
+            'X-Spectra-Sensor: web/3.4',
         ],
         CURLOPT_TIMEOUT        => $timeout,
         CURLOPT_CONNECTTIMEOUT => $timeout,
