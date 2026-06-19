@@ -39,7 +39,28 @@ final class KillChain
          'tactics' => ['Execution', 'Defense Evasion', 'Persistence'], 'severity' => 'HIGH'],
     ];
 
-    private const WINDOW_HOURS = 48;
+    private const WINDOW_HOURS = 168; // 7 days — correlate slow/multi-day campaigns (was 48h)
+
+    /**
+     * Canonicalise an ATT&CK tactic name to the vocabulary used by TACTIC_ORDER /
+     * PATTERNS. The alert pipeline persists tactics as lowercase_snake_case
+     * ("initial_access") while this engine keys on Title-Case-with-spaces
+     * ("Initial Access"); without this, every string comparison failed and no
+     * chain ever formed. Matches case/space/underscore-insensitively; unknown
+     * tactics pass through unchanged. (pure, testable)
+     */
+    public static function canonTactic(string $t): string
+    {
+        static $map = null;
+        if ($map === null) {
+            $map = [];
+            foreach (array_keys(self::TACTIC_ORDER) as $k) {
+                $map[preg_replace('/[^a-z0-9]/', '', strtolower($k))] = $k;
+            }
+        }
+        $key = preg_replace('/[^a-z0-9]/', '', strtolower(trim($t)));
+        return $map[$key] ?? $t;
+    }
 
     /**
      * Is $needle an ordered subsequence of $haystack? (pure, testable)
@@ -106,6 +127,11 @@ final class KillChain
             ['t' => $tenantId, 'h' => self::WINDOW_HOURS]
         );
         if (count($alerts) < 2) return 0;
+
+        // Canonicalise tactic taxonomy so downstream pattern/progression matching
+        // works regardless of how the alert layer cased it (initial_access ⇄ Initial Access).
+        foreach ($alerts as &$a) { $a['mitre_tactic'] = self::canonTactic((string)$a['mitre_tactic']); }
+        unset($a);
 
         // Bucket alerts by pivot entity (host, then user, then ip).
         $pivots = []; // "type|value" => [alerts...]
