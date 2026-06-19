@@ -42,6 +42,10 @@ ob_start();
           <span class="spx-live-dot" title="Live"></span>
           <div class="text-xs uppercase tracking-widest text-slate-500">Live event stream</div>
           <span x-show="stats.scope" class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-semibold normal-case" x-text="'Monitoring: ' + stats.scope"></span>
+          <span x-show="stats.worker" :title="'Worker last run: ' + (stats.worker && stats.worker.last_run_at ? stats.worker.last_run_at : 'never') + ' (' + (stats.worker ? stats.worker.age_seconds : '?') + 's ago)'"
+                class="text-[10px] px-2 py-0.5 rounded border font-semibold normal-case"
+                :class="stats.worker && stats.worker.healthy ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/40'"
+                x-text="(stats.worker && stats.worker.healthy ? '● Worker healthy' : '● Worker ' + (stats.worker ? stats.worker.state : 'unknown'))"></span>
         </div>
         <style>
           .spx-live-dot{display:inline-block;width:10px;height:10px;border-radius:9999px;background:#10b981;box-shadow:0 0 0 0 rgba(16,185,129,.7);animation:spxLivePulse 1.5s cubic-bezier(.4,0,.6,1) infinite;flex:none;}

@@ -42,6 +42,7 @@ $selT        = $_SESSION['active_tenant'] ?? '';
 $allAdmin    = $isSuperDash && ($selT === '' || $selT === 'self' || $selT === $homeT);
 $stats = buildStats($tid, $allAdmin);
 $stats['scope'] = $allAdmin ? 'All clients' : (string)(DB::value("SELECT name FROM tenants WHERE id=:i", ['i' => $tid]) ?? '');
+$stats['worker'] = \Spectranox\Core\Heartbeat::status('worker'); // pipeline liveness
 echo json_encode($stats);
 
 function buildStats(string $tid, bool $all = false): array

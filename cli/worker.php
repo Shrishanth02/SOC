@@ -234,8 +234,12 @@ try {
         $duration, $budget
     );
 
+    // Liveness heartbeat — dashboards/health checks read this; stale (>5m) = cron dead.
+    \Spectranox\Core\Heartbeat::beat('worker', $stats['aborted'] ? 'error' : 'ok', $duration, $stats);
+
 } catch (\Throwable $e) {
     Logger::error('worker_failed', ['err' => $e->getMessage(), 'stats' => $stats]);
+    \Spectranox\Core\Heartbeat::beat('worker', 'error', null, ['err' => substr($e->getMessage(), 0, 200)]);
     fprintf(STDERR, "[%s] worker failed: %s\n", date('c'), $e->getMessage());
     exit(1);
 }
