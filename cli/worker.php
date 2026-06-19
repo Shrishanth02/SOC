@@ -68,28 +68,11 @@ try {
       }
     } catch (\Throwable $e) { Logger::warn('notif_channel_flush_failed', ['err' => $e->getMessage()]); }
 
-    // ─── SLA breach escalation notifications (idempotent via the notifications
-    // ledger). Notifies once per overdue case via the severity router. Skipped
-    // entirely when no delivery channel is enabled (nothing to deliver to). ───
-    try {
-      if ((int)DB::value("SELECT COUNT(*) FROM notification_channels WHERE enabled = 1") > 0) {
-        $overdue = DB::all(
-            "SELECT id, tenant_id, number, title, severity FROM cases
-              WHERE status NOT IN ('closed') AND sla_due_at IS NOT NULL AND sla_due_at < NOW()
-              ORDER BY sla_due_at LIMIT 50"
-        );
-        foreach ($overdue as $c) {
-            if (expired($deadline)) break;
-            $seen = (int)DB::value(
-                "SELECT COUNT(*) FROM notifications_queue WHERE tenant_id = :t AND meta LIKE :m",
-                ['t' => $c['tenant_id'], 'm' => '%"alert_id":"sla:' . $c['id'] . '"%']
-            );
-            if ($seen > 0) continue;
-            \Spectranox\Modules\Notifications\Router::notifySlaBreach($c);
-            $stats['sla_notified'] = ($stats['sla_notified'] ?? 0) + 1;
-        }
-      }
-    } catch (\Throwable $e) { Logger::warn('sla_sweep_failed', ['err' => $e->getMessage()]); }
+    // ─── SLA breach escalation. Runs regardless of channel config: delivers via the
+    // verified SMTP path (MAIL_TO_SOC / MAIL_TO_IR) and, when channels are enabled,
+    // also via the Router. Idempotent via cases.escalated_at. ───
+    try { $stats['sla_notified'] = \Spectranox\Modules\Cases\SlaEscalation::run(25); }
+    catch (\Throwable $e) { Logger::warn('sla_sweep_failed', ['err' => $e->getMessage()]); }
 
     if (expired($deadline)) throw new \RuntimeException('budget_exhausted_early');
 
