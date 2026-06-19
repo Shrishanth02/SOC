@@ -185,9 +185,15 @@ final class Inbox
     // ───────────────────────── async e-mail (worker) ─────────────────────────
 
     /**
-     * Worker step: e-mail CRITICAL/HIGH notifications to the tenant's users who have
-     * the e-mail preference enabled. Fully asynchronous (never on the alert path).
-     * No-op when SMTP is not configured. Idempotent via email_sent_at.
+     * Worker step: e-mail HIGH/CRITICAL notifications. Recipients:
+     *   - the tenant's users who enabled the e-mail preference, PLUS
+     *   - the central MSSP SOC mailbox (MAIL_TO_SOC) for HIGH+CRITICAL, and
+     *   - incident-response (MAIL_TO_IR) for CRITICAL — so an alert is NEVER
+     *     left un-emailed just because a tenant has no opted-in user.
+     * Fully asynchronous (never on the alert path). No-op when SMTP is unset.
+     * Delivery is at-least-once: the row is marked sent only when ≥1 recipient
+     * succeeds; a TOTAL failure (e.g. SMTP outage) leaves it for the next run,
+     * bounded by the 1-day window above — no permanent silent drop, no dupe storm.
      */
     public static function flushEmails(int $limit = 50): int
     {
@@ -199,24 +205,45 @@ final class Inbox
                 AND created_at > (NOW() - INTERVAL 1 DAY)
               ORDER BY created_at ASC LIMIT $limit"
         );
+        $socTo = trim((string) env('MAIL_TO_SOC', ''));
+        $irTo  = trim((string) env('MAIL_TO_IR', ''));
         $sent = 0;
         foreach ($rows as $n) {
-            try {
-                $recips = DB::all(
-                    "SELECT u.email FROM users u JOIN notification_prefs p ON p.user_id = u.id
-                      WHERE u.tenant_id = :t AND u.status = 'active' AND p.email = 1 AND u.email IS NOT NULL",
-                    ['t' => $n['tenant_id']]
-                );
-                foreach ($recips as $u) {
-                    if (!empty($u['email'])) {
-                        Mail::send((string)$u['email'], '[' . $n['severity'] . '] ' . $n['title'], self::emailHtml($n), $n['title'] . ' — ' . $n['body']);
-                    }
+            // Build the de-duplicated recipient set for this notification.
+            $recipients = [];
+            foreach (DB::all(
+                "SELECT u.email FROM users u JOIN notification_prefs p ON p.user_id = u.id
+                  WHERE u.tenant_id = :t AND u.status = 'active' AND p.email = 1 AND u.email IS NOT NULL",
+                ['t' => $n['tenant_id']]
+            ) as $u) {
+                $e = strtolower(trim((string)$u['email']));
+                if ($e !== '') $recipients[$e] = (string)$u['email'];
+            }
+            if ($socTo !== '') $recipients[strtolower($socTo)] = $socTo;                                  // SOC: HIGH+CRITICAL
+            if ($n['severity'] === 'CRITICAL' && $irTo !== '') $recipients[strtolower($irTo)] = $irTo;     // IR: CRITICAL only
+
+            if (!$recipients) {
+                // No recipient configured at all — record and move on (avoid infinite loop).
+                Logger::warn('notif_email_no_recipients', ['id' => $n['id'], 'tenant' => $n['tenant_id']]);
+                DB::update('notifications', ['email_sent_at' => date('Y-m-d H:i:s')], ['id' => $n['id']]);
+                continue;
+            }
+
+            $anyOk = false;
+            foreach ($recipients as $addr) {
+                try {
+                    $ok = Mail::send($addr, '[' . $n['severity'] . '] ' . $n['title'], self::emailHtml($n), $n['title'] . ' — ' . $n['body']);
+                    if ($ok) { $anyOk = true; }
+                    else { Logger::warn('notif_email_send_failed', ['id' => $n['id'], 'to' => $addr, 'err' => Mail::$lastError]); }
+                } catch (\Throwable $e) {
+                    Logger::warn('notif_email_exception', ['id' => $n['id'], 'to' => $addr, 'err' => $e->getMessage()]);
                 }
+            }
+            if ($anyOk) {
                 DB::update('notifications', ['email_sent_at' => date('Y-m-d H:i:s')], ['id' => $n['id']]);
                 $sent++;
-            } catch (\Throwable $e) {
-                Logger::warn('notif_email_failed', ['id' => $n['id'], 'err' => $e->getMessage()]);
-                DB::update('notifications', ['email_sent_at' => date('Y-m-d H:i:s')], ['id' => $n['id']]); // don't retry-storm
+            } else {
+                Logger::warn('notif_email_all_failed_will_retry', ['id' => $n['id']]); // leave email_sent_at NULL → retry next run
             }
         }
         return $sent;
