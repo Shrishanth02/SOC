@@ -200,7 +200,7 @@ final class Inbox
         if (!env('MAIL_HOST', '') || !env('MAIL_USER', '')) return 0; // SMTP not configured
         $limit = max(1, min(200, $limit));
         $rows = DB::all(
-            "SELECT id, tenant_id, severity, title, body FROM notifications
+            "SELECT id, tenant_id, alert_id, severity, title, body, created_at FROM notifications
               WHERE email_sent_at IS NULL AND severity IN ('HIGH','CRITICAL')
                 AND created_at > (NOW() - INTERVAL 1 DAY)
               ORDER BY created_at ASC LIMIT $limit"
@@ -231,10 +231,11 @@ final class Inbox
                 continue;
             }
 
+            $mail  = EmailTemplate::render($n);   // premium MSSP incident email (presentation only)
             $anyOk = false;
             foreach ($recipients as $addr) {
                 try {
-                    $ok = Mail::send($addr, '[' . $n['severity'] . '] ' . $n['title'], self::emailHtml($n), $n['title'] . ' — ' . $n['body']);
+                    $ok = Mail::send($addr, $mail['subject'], $mail['html'], $mail['text']);
                     if ($ok) { $anyOk = true; }
                     else { Logger::warn('notif_email_send_failed', ['id' => $n['id'], 'to' => $addr, 'err' => Mail::$lastError]); }
                 } catch (\Throwable $e) {
