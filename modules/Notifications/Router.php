@@ -29,11 +29,17 @@ final class Router
 {
     private const SETTING_KEY = 'notify.routing';
 
-    /** Default matrix (also seeded into system_settings by cli/notify_setup.php). */
+    /**
+     * Default severity → channel matrix (enterprise spec; Sentinel/Splunk-style).
+     * 'dashboard' (in-app) + 'browser' are always delivered by the Inbox feed/bell and
+     * are listed here for completeness; 'case' is handled by playbooks; 'email',
+     * 'teams', 'slack', 'digest' are outbound and delivered by this Router.
+     * Seeded into system_settings by cli/notify_setup.php; override there per-tenant.
+     */
     private const DEFAULT_MATRIX = [
-        'CRITICAL' => ['email', 'teams', 'slack', 'case'],
-        'HIGH'     => ['email', 'case'],
-        'MEDIUM'   => ['dashboard', 'digest'],
+        'CRITICAL' => ['dashboard', 'browser', 'email', 'case', 'teams', 'slack'],
+        'HIGH'     => ['dashboard', 'browser', 'email', 'case', 'teams'],
+        'MEDIUM'   => ['dashboard', 'browser', 'digest'],
         'LOW'      => ['dashboard'],
         'INFO'     => ['dashboard'],
     ];
@@ -60,8 +66,8 @@ final class Router
         [$subject, $textBody, $htmlBody] = self::compose($alert, $sev);
 
         foreach ($channels as $type) {
-            if ($type === 'case' || $type === 'dashboard') {
-                // case -> playbooks; dashboard -> already visible. No delivery here.
+            if ($type === 'case' || $type === 'dashboard' || $type === 'browser') {
+                // case -> playbooks; dashboard/browser -> delivered by the Inbox feed + bell.
                 $result['outcomes'][$type] = $type === 'case' ? 'handled_by_playbook' : 'in_app_visible';
                 continue;
             }

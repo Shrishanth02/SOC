@@ -60,6 +60,35 @@ switch ($action) {
         echo json_encode(['ok' => true, 'removed' => $removed]);
         return;
 
+    case 'test_email':
+        // Send a real test email to the signed-in user's address and report PASS/FAIL
+        // with the exact SMTP failure reason. Proves SMTP connectivity + auth + delivery.
+        if (!$csrfOk) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        if (!$uid)    { http_response_code(403); echo json_encode(['error' => 'no_user']); return; }
+        $to = trim((string)($user['email'] ?? ''));
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) { http_response_code(422); echo json_encode(['ok' => false, 'error' => 'no_valid_user_email']); return; }
+        $host = (string)env('MAIL_HOST', ''); $port = (int)env('MAIL_PORT', '587');
+        $enc  = (string)env('MAIL_ENCRYPTION', 'tls'); $from = (string)env('MAIL_FROM', '');
+        $cfg  = ['host' => $host, 'port' => $port, 'encryption' => $enc, 'from' => $from,
+                 'user_set' => env('MAIL_USER', '') !== '', 'password_set' => (string)env('MAIL_PASSWORD', '') !== ''];
+        $subject = 'Spectranox SMTP test — ' . date('Y-m-d H:i:s T');
+        $html = '<h3 style="font-family:Arial">Spectranox SMTP test</h3>'
+              . '<p style="font-family:Arial">If you can read this, outbound email delivery is working.</p>'
+              . '<p style="font-family:Arial;color:#555">Host: ' . htmlspecialchars($host) . ':' . $port
+              . ' (' . htmlspecialchars($enc) . ') · From: ' . htmlspecialchars($from)
+              . ' · To: ' . htmlspecialchars($to) . '</p>';
+        $text = "Spectranox SMTP test\nIf you can read this, outbound email delivery is working.\n"
+              . "Host: $host:$port ($enc) · From: $from · To: $to";
+        $ok = \Spectranox\Core\Mail::send($to, $subject, $html, $text);
+        Audit::log('notify.test_email', 'user', $uid, $ok ? 'success' : 'failure',
+            ['to' => $to, 'result' => $ok ? 'PASS' : 'FAIL', 'error' => \Spectranox\Core\Mail::$lastError, 'cfg' => $cfg]);
+        echo json_encode([
+            'ok' => $ok, 'result' => $ok ? 'PASS' : 'FAIL', 'to' => $to,
+            'error' => $ok ? null : (\Spectranox\Core\Mail::$lastError ?? 'unknown'),
+            'config' => $cfg,
+        ]);
+        return;
+
     case 'prefs':
         echo json_encode(['prefs' => $uid ? Inbox::prefs($uid) : []]);
         return;

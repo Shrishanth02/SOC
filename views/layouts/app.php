@@ -170,6 +170,10 @@ $brandLogo  = htmlspecialchars((string)($brand['logo_url'] ?? '/public/assets/lo
               <label class="flex items-center justify-between gap-3"><span class="text-slate-300">Browser notifications</span><input type="checkbox" x-model="prefs.browser" @change="toggleBrowser()"></label>
               <label class="flex items-center justify-between gap-3"><span class="text-slate-300">Email notifications</span><input type="checkbox" x-model="prefs.email" @change="savePrefs()"></label>
               <div x-show="browserDenied" class="text-[10px] text-amber-400">Browser permission denied — enable it in your browser&#39;s site settings.</div>
+              <div class="pt-1">
+                <button @click="testEmail()" :disabled="testing" class="text-[10px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-50" x-text="testing ? 'Sending…' : 'Send test email'"></button>
+                <div x-show="testMsg" class="text-[10px] mt-1" :class="testOk ? 'text-emerald-400' : 'text-rose-400'" x-text="testMsg"></div>
+              </div>
             </div>
             <template x-for="n in items" :key="n.id">
               <div class="px-4 py-2.5 border-b border-slate-800/60 hover:bg-slate-800/40 cursor-pointer flex gap-2" :class="n.status==='unread'?'bg-cyan-500/5':''" @click="openAlert(n)">
@@ -269,6 +273,7 @@ function notifBell(){
     items: [], unread: 0, open:false, prefsOpen:false, browserDenied:false,
     prefs: {sound_critical:true, sound_high:false, browser:false, email:false},
     seen: new Set(), soundUntil: 0, started: false,
+    testing: false, testMsg: '', testOk: false,
     async init(){ await this.poll(); setInterval(()=>this.poll(), 15000); },
     async poll(){
       try{
@@ -312,6 +317,7 @@ function notifBell(){
     async ackAll(){ try{ await fetch('/api/v1/notifications/ack-all',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} this.items.forEach(n=>n.status='acknowledged'); this.unread=0; },
     async clearAll(){ if(!confirm('Clear all notifications from this panel?\n\nThis only empties the notification feed — the underlying alerts are NOT deleted and remain on the Alerts page.')) return; try{ await fetch('/api/v1/notifications/clear',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); }catch(e){} this.items=[]; this.unread=0; this.seen=new Set(); },
     async savePrefs(){ try{ await fetch('/api/v1/notifications/prefs',{method:'POST',headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF},credentials:'same-origin',body:JSON.stringify({sound_critical:this.prefs.sound_critical?1:0, sound_high:this.prefs.sound_high?1:0, browser:this.prefs.browser?1:0, email:this.prefs.email?1:0})}); }catch(e){} },
+    async testEmail(){ this.testing=true; this.testMsg=''; try{ const r=await fetch('/api/v1/notifications/test-email',{method:'POST',headers:{'x-csrf-token':window.CSRF},credentials:'same-origin'}); const j=await r.json().catch(()=>({})); this.testOk=!!j.ok; this.testMsg = j.ok ? ('PASS — sent to '+(j.to||'your email')) : ('FAIL — '+(j.error||r.status)); }catch(e){ this.testOk=false; this.testMsg='FAIL — '+e; } this.testing=false; },
     async toggleBrowser(){
       if(this.prefs.browser && ('Notification' in window)){
         if(Notification.permission==='default'){ const p = await Notification.requestPermission(); if(p!=='granted'){ this.prefs.browser=false; this.browserDenied=(p==='denied'); } }
