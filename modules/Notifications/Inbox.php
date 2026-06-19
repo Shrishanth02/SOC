@@ -205,8 +205,9 @@ final class Inbox
                 AND created_at > (NOW() - INTERVAL 1 DAY)
               ORDER BY created_at ASC LIMIT $limit"
         );
-        $socTo = trim((string) env('MAIL_TO_SOC', ''));
-        $irTo  = trim((string) env('MAIL_TO_IR', ''));
+        $socTo   = trim((string) env('MAIL_TO_SOC', ''));
+        $irTo    = trim((string) env('MAIL_TO_IR', ''));
+        $adminTo = trim((string) env('MAIL_TO_ADMIN', ''));   // always-CC ops/admin mailbox (HIGH+CRITICAL)
         $sent = 0;
         foreach ($rows as $n) {
             // Build the de-duplicated recipient set for this notification.
@@ -219,7 +220,8 @@ final class Inbox
                 $e = strtolower(trim((string)$u['email']));
                 if ($e !== '') $recipients[$e] = (string)$u['email'];
             }
-            if ($socTo !== '') $recipients[strtolower($socTo)] = $socTo;                                  // SOC: HIGH+CRITICAL
+            if ($socTo !== '')   $recipients[strtolower($socTo)] = $socTo;                                // SOC: HIGH+CRITICAL
+            if ($adminTo !== '') $recipients[strtolower($adminTo)] = $adminTo;                            // Admin/ops CC: HIGH+CRITICAL
             if ($n['severity'] === 'CRITICAL' && $irTo !== '') $recipients[strtolower($irTo)] = $irTo;     // IR: CRITICAL only
 
             if (!$recipients) {
