@@ -42,6 +42,42 @@ final class Manager
         return $row;
     }
 
+    /** Incident grouping window: related alerts within this window roll into ONE case. */
+    public const INCIDENT_WINDOW_SECONDS = 86400; // 24h
+
+    /**
+     * Open-or-attach an INCIDENT case for an alert (enterprise "1 incident = 1 case").
+     * Reuses an existing OPEN case with the same title (≈ detection/technique) for the
+     * tenant within the incident window, attaching the alert to it; otherwise creates
+     * one. This replaces the previous behaviour of creating a fresh case per alert hit
+     * (the cause of case flooding). Analysts can still create extra cases manually.
+     */
+    public static function openIncidentCase(string $tenantId, array $alert, array $opts = []): array
+    {
+        $title = substr((string)($opts['title'] ?? ('Auto: ' . ($alert['title'] ?? 'alert'))), 0, 255);
+        $sev   = strtoupper((string)($opts['severity'] ?? ($alert['severity'] ?? 'MEDIUM')));
+        $alertId = (string)($alert['id'] ?? '');
+
+        $existing = DB::first(
+            "SELECT * FROM cases
+              WHERE tenant_id = :t AND title = :ti AND status <> 'closed'
+                AND opened_at > (NOW() - INTERVAL :w SECOND)
+              ORDER BY opened_at DESC LIMIT 1",
+            ['t' => $tenantId, 'ti' => $title, 'w' => self::INCIDENT_WINDOW_SECONDS]
+        );
+        if ($existing) {
+            if ($alertId !== '') self::attachAlert($tenantId, $existing['id'], $alertId);
+            Audit::log('case.incident_grouped', 'case', $existing['id'], 'success', ['alert_id' => $alertId, 'title' => $title]);
+            return $existing;
+        }
+        return self::create($tenantId, [
+            'title'       => $title,
+            'severity'    => $sev,
+            'description' => $opts['description'] ?? ($alert['description'] ?? ''),
+            'alert_ids'   => $alertId !== '' ? [$alertId] : [],
+        ]);
+    }
+
     public static function attachAlert(string $tenantId, string $caseId, string $alertId): bool
     {
         $owns = DB::first("SELECT id FROM cases WHERE id = :c AND tenant_id = :t", ['c' => $caseId, 't' => $tenantId]);

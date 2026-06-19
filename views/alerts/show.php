@@ -93,6 +93,7 @@ ob_start();
         <div class="space-y-2 text-sm">
           <button @click="openCase()" class="w-full text-left px-3 py-2 rounded bg-slate-800 hover:bg-slate-700">Open case from this alert</button>
           <button @click="blockIp()" class="w-full text-left px-3 py-2 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 border border-rose-500/20">Block primary IP</button>
+          <button @click="blockAll()" class="w-full text-left px-3 py-2 rounded bg-rose-500/30 text-rose-200 hover:bg-rose-500/40 border border-rose-500/30">Block ALL attacker IPs</button>
         </div>
       </div>
     </aside>
@@ -141,6 +142,12 @@ function alertDetail(id) {
       const r = await fetch('/api/v1/blocklist/block', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({alert_id: id, ip})});
       const j = r.ok ? await r.json().catch(()=>({})) : {};
       if (r.ok && j.ok) alert('Blocked ' + ip + ' (active ~' + Math.round((j.expires_in_minutes||1440)/60) + 'h).'); else alert('Block failed: ' + (j.error || j.reason || r.status));
+    },
+    async blockAll() {
+      if (!confirm('Block ALL attacker IPs on this alert for this client (24h)?\n\nEvery distinct source IP from the alert\'s linked events is blocked (IPv6 as /64). The client sensor will return HTTP 403 to each.')) return;
+      const r = await fetch('/api/v1/blocklist/block-all', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({alert_id: id})});
+      const j = r.ok ? await r.json().catch(()=>({})) : {};
+      if (r.ok && j.ok) alert('Blocked ' + (j.count||0) + ' attacker network(s):\n' + (j.blocked||[]).join('\n') + ((j.skipped&&j.skipped.length)?('\n\nSkipped (invalid): '+j.skipped.join(', ')):'')); else alert('Block-all failed: ' + (j.error || j.reason || r.status));
     },
     huntField(k) { return {ips:'src_ip', users:'user_name', hosts:'host_name', hashes:'file_hash_sha256', domains:'http_url', urls:'http_url'}[k] || ''; },
     fmtLocal(ts) { if (!ts) return '—'; const d=new Date(ts*1000), p=n=>String(n).padStart(2,'0'), M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return p(d.getDate())+' '+M[d.getMonth()]+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); },

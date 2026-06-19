@@ -26,7 +26,7 @@ header('Content-Type: application/json');
 $action = $_GET['action'] ?? 'feed';
 
 // ─────────── Management actions (signed-in operators) ───────────
-if ($action === 'list' || $action === 'unblock' || $action === 'block') {
+if ($action === 'list' || $action === 'unblock' || $action === 'block' || $action === 'block_all') {
     if (!Auth::check()) { http_response_code(401); echo json_encode(['error' => 'unauth']); return; }
     Auth::require('alert.read');
     $tid      = Tenant::require();
@@ -34,6 +34,21 @@ if ($action === 'list' || $action === 'unblock' || $action === 'block') {
     $home     = (string)(Auth::user()['tenant_id'] ?? '');
     $selT     = $_SESSION['active_tenant'] ?? '';
     $allAdmin = $isSuper && ($selT === '' || $selT === 'self' || $selT === $home);
+
+    // Normalise an IP/CIDR for the blocklist: IPv6 single address → its /64 network
+    // (carrier rotation unit); IPv4 and explicit CIDR are stored as-is. Returns
+    // [stored_value, was_expanded]. Shared by 'block' and 'block_all'.
+    $normBlock = static function (string $ip): array {
+        if (strpos($ip, '/') !== false) return [$ip, false];                 // explicit CIDR — store verbatim
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+            $bin = @inet_pton($ip);
+            if ($bin !== false && strlen($bin) === 16) {
+                $net = @inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8));
+                if ($net !== false) return [$net . '/64', true];
+            }
+        }
+        return [$ip, false];
+    };
 
     // Block an IP — used by every "Block IP" button (alerts list + alert detail).
     // The block is saved to the ALERT'S tenant (resolved server-side), so it always
@@ -55,17 +70,8 @@ if ($action === 'list' || $action === 'unblock' || $action === 'block') {
         }
         if (!filter_var($ip, FILTER_VALIDATE_IP)) { http_response_code(422); echo json_encode(['error' => 'invalid_ip', 'ip' => $ip]); return; }
         // Mobile/residential IPv6 (Jio, Airtel, most carriers) rotates the low 64 bits
-        // on every connection, so a single address never recurs — an exact block can
-        // never catch the attacker again. Block the whole /64 network (the per-subscriber
-        // allocation unit) so the rotating attacker stays blocked. IPv4 is blocked exact.
-        $blockIp = $ip;
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
-            $bin = @inet_pton($ip);
-            if ($bin !== false && strlen($bin) === 16) {
-                $net = @inet_ntop(substr($bin, 0, 8) . str_repeat("\0", 8));
-                if ($net !== false) { $blockIp = $net . '/64'; }
-            }
-        }
+        // on every connection, so a single address never recurs — block the whole /64.
+        [$blockIp, ] = $normBlock($ip);
         $ttl = (int)($body['ttl_minutes'] ?? 1440);   // default 24h for deliberate UI blocks
         $exp = date('Y-m-d H:i:s', time() + max(1, $ttl) * 60);
         $reason = 'Blocked from alert ' . ($alertId ?: '(manual)') . ($blockIp !== $ip ? ' — IPv6 /64 of ' . $ip : '');
@@ -75,6 +81,57 @@ if ($action === 'list' || $action === 'unblock' || $action === 'block') {
         );
         Audit::log('response.ip_blocked', 'ip', $blockIp, 'success', ['tenant_id' => $btid, 'alert_id' => $alertId, 'ttl_minutes' => $ttl, 'source_ip' => $ip]);
         echo json_encode(['ok' => true, 'ip' => $blockIp, 'source_ip' => $ip, 'expires_in_minutes' => $ttl]);
+        return;
+    }
+
+    // Block ALL attackers on an alert: gather every distinct src_ip from the alert's
+    // linked events AND its (now entity-unioned) entities.ips, then block each one
+    // (IPv6 → /64, IPv4 exact). One audited row per attacker; source alert recorded.
+    if ($action === 'block_all') {
+        Auth::require('playbook.run');
+        if (!Csrf::check($request->header('x-csrf-token'))) { http_response_code(403); echo json_encode(['error' => 'csrf']); return; }
+        $body    = $request->json() ?: [];
+        $alertId = trim((string)($body['alert_id'] ?? ''));
+        if ($alertId === '') { http_response_code(422); echo json_encode(['error' => 'missing_alert_id']); return; }
+        $al = $allAdmin
+            ? DB::first("SELECT tenant_id, entities, event_ids FROM alerts WHERE id = :i", ['i' => $alertId])
+            : DB::first("SELECT tenant_id, entities, event_ids FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $alertId, 't' => $tid]);
+        if (!$al) { http_response_code(404); echo json_encode(['error' => 'alert_not_found']); return; }
+        $btid = (string)$al['tenant_id'];
+
+        // 1) IPs already on the alert entities (entity-union keeps them all).
+        $ips = [];
+        $ents = json_decode((string)$al['entities'], true) ?: [];
+        foreach ((array)($ents['ips'] ?? []) as $v) { $v = trim((string)$v); if ($v !== '') $ips[$v] = true; }
+        // 2) Distinct src_ip from the alert's linked events (the authoritative set).
+        $eventIds = json_decode((string)$al['event_ids'], true) ?: [];
+        $eventIds = array_values(array_filter(array_slice($eventIds, -500), static fn($e) => $e !== null && $e !== ''));
+        if ($eventIds) {
+            $in = implode(',', array_fill(0, count($eventIds), '?'));
+            $params = array_merge([$btid], $eventIds);
+            foreach (DB::all("SELECT DISTINCT src_ip FROM events WHERE tenant_id = ? AND id IN ($in) AND src_ip IS NOT NULL AND src_ip <> ''", $params) as $r) {
+                $v = trim((string)$r['src_ip']); if ($v !== '') $ips[$v] = true;
+            }
+        }
+        $ttl = (int)($body['ttl_minutes'] ?? 1440);
+        $exp = date('Y-m-d H:i:s', time() + max(1, $ttl) * 60);
+        $blocked = []; $skipped = [];
+        foreach (array_keys($ips) as $ip) {
+            // Allow exact IP or already-CIDR entries; validate accordingly.
+            $isCidr = strpos($ip, '/') !== false;
+            if (!$isCidr && !filter_var($ip, FILTER_VALIDATE_IP)) { $skipped[] = $ip; continue; }
+            [$blockIp, ] = $normBlock($ip);
+            if (in_array($blockIp, $blocked, true)) continue;   // collapse same /64
+            $reason = 'Block-all from alert ' . $alertId . ($blockIp !== $ip ? ' — IPv6 /64 of ' . $ip : '');
+            DB::run(
+                "REPLACE INTO blocklist (tenant_id, ip_address, reason, blocked_by, expires_at) VALUES (:t, :ip, :r, :by, :e)",
+                ['t' => $btid, 'ip' => $blockIp, 'r' => $reason, 'by' => (Auth::user()['id'] ?? null), 'e' => $exp]
+            );
+            $blocked[] = $blockIp;
+        }
+        Audit::log('response.ip_blocked_all', 'alert', $alertId, 'success',
+            ['tenant_id' => $btid, 'blocked' => $blocked, 'count' => count($blocked), 'skipped' => $skipped, 'ttl_minutes' => $ttl]);
+        echo json_encode(['ok' => true, 'blocked' => $blocked, 'count' => count($blocked), 'skipped' => $skipped, 'expires_in_minutes' => $ttl]);
         return;
     }
 

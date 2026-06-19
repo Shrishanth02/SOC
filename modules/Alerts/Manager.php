@@ -7,40 +7,75 @@ use Spectranox\Core\{DB, Ulid, Audit, Logger};
 
 /**
  * Alert lifecycle.
- * Dedup window: any alert with same (tenant, detection_id-or-title, primary-entity)
- * within last 1h is bumped (hit_count++ + last_seen) rather than re-created.
+ *
+ * ENTITY-AWARE deduplication (enterprise model — Sentinel/Splunk ES/Elastic/Cortex):
+ * an alert is bumped (hit_count++ / last_seen / entity-union) only when the SAME
+ * primary attacker entity (src_ip → user → host) re-attacks under the SAME
+ * detection/title within the window. A DIFFERENT attacker → a DISTINCT alert, so
+ * N attackers surface as N tracked alerts (none hidden inside hit_count).
+ * Entity-less detections fall back to title-scope so they still dedupe.
+ * Incident-level grouping of these per-attacker alerts is done at the case layer
+ * (Cases\Manager::openIncidentCase) — one incident, many alerts, many attackers.
  */
 final class Manager
 {
     public const DEDUP_WINDOW_SECONDS = 3600;
+    /** Entity arrays unioned across merged events (bounded to keep the row small). */
+    private const ENTITY_KEYS = ['ips', 'users', 'hosts', 'hashes', 'domains', 'urls'];
+    private const ENTITY_CAP   = 50;
 
     public static function createOrCorrelate(array $data): array
     {
         $tenantId = $data['tenant_id'];
-        $key = self::dedupKey($data);
+        $primary  = self::primaryEntity($data['entities'] ?? []);
 
-        $existing = DB::first(
-            "SELECT * FROM alerts
-              WHERE tenant_id = :t
-                AND title = :title
-                AND status NOT IN ('closed','false_positive')
-                AND last_seen > (NOW() - INTERVAL :w SECOND)
-              ORDER BY last_seen DESC LIMIT 1",
-            ['t' => $tenantId, 'title' => $data['title'], 'w' => self::DEDUP_WINDOW_SECONDS]
-        );
+        // Entity-aware match: same tenant + title + this exact attacker entity present
+        // in the alert's stored entities (JSON_SEARCH), within the dedup window.
+        if ($primary !== '') {
+            $existing = DB::first(
+                "SELECT * FROM alerts
+                  WHERE tenant_id = :t
+                    AND title = :title
+                    AND status NOT IN ('closed','false_positive')
+                    AND last_seen > (NOW() - INTERVAL :w SECOND)
+                    AND JSON_SEARCH(entities, 'one', :p) IS NOT NULL
+                  ORDER BY last_seen DESC LIMIT 1",
+                ['t' => $tenantId, 'title' => $data['title'], 'w' => self::DEDUP_WINDOW_SECONDS, 'p' => $primary]
+            );
+        } else {
+            // Entity-less detection (e.g. DoS with no captured IP): title-scope dedup.
+            $existing = DB::first(
+                "SELECT * FROM alerts
+                  WHERE tenant_id = :t
+                    AND title = :title
+                    AND status NOT IN ('closed','false_positive')
+                    AND last_seen > (NOW() - INTERVAL :w SECOND)
+                  ORDER BY last_seen DESC LIMIT 1",
+                ['t' => $tenantId, 'title' => $data['title'], 'w' => self::DEDUP_WINDOW_SECONDS]
+            );
+        }
 
         if ($existing) {
             $newCount = (int)$existing['hit_count'] + 1;
             $eventIds = json_decode((string)$existing['event_ids'], true) ?: [];
             $eventIds = array_unique(array_merge($eventIds, $data['event_ids'] ?? []));
             $eventIds = array_slice($eventIds, -200);
+            // Preserve ALL observed context: union the new event's entities into the
+            // alert (same attacker hitting multiple URLs/users stays fully visible).
+            $mergedEntities = self::mergeEntities(
+                json_decode((string)$existing['entities'], true) ?: [],
+                $data['entities'] ?? []
+            );
             DB::update('alerts', [
                 'hit_count'  => $newCount,
                 'last_seen'  => date('Y-m-d H:i:s.v'),
                 'risk_score' => max((float)$existing['risk_score'], (float)$data['risk_score']),
                 'event_ids'  => json_encode($eventIds),
+                'entities'   => json_encode($mergedEntities),
             ], ['id' => $existing['id']]);
             $existing['hit_count'] = $newCount;
+            $existing['entities']  = json_encode($mergedEntities);
+            $existing['_new']      = false;
             return $existing;
         }
 
@@ -66,7 +101,8 @@ final class Manager
         ];
         DB::insert('alerts', $insert);
         Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
-        $insert['id'] = $id;
+        $insert['id']   = $id;
+        $insert['_new'] = true;   // signals callers (Detection\Engine) to fire alert playbooks once
 
         // SOC notification dispatch (dashboard in-app feed + fatigue protection;
         // email/case handled downstream/async). Guarded so notification faults can
@@ -80,13 +116,24 @@ final class Manager
         return $insert;
     }
 
-    private static function dedupKey(array $d): string
+    /** Primary attacker entity for dedup scoping: first src_ip → user → host. */
+    private static function primaryEntity(array $e): string
     {
-        $primary = ($d['entities']['ips'] ?? [''])[0]
-                ?? ($d['entities']['users'] ?? [''])[0]
-                ?? ($d['entities']['hosts'] ?? [''])[0]
-                ?? '';
-        return $d['tenant_id'] . '|' . ($d['detection_id'] ?? $d['title']) . '|' . $primary;
+        return (string)(($e['ips'][0] ?? '') ?: ($e['users'][0] ?? '') ?: ($e['hosts'][0] ?? ''));
+    }
+
+    /** Union two entity bags (ips/users/hosts/…), de-duplicated and bounded. */
+    private static function mergeEntities(array $a, array $b): array
+    {
+        foreach (self::ENTITY_KEYS as $k) {
+            $merged = array_merge(
+                is_array($a[$k] ?? null) ? $a[$k] : [],
+                is_array($b[$k] ?? null) ? $b[$k] : []
+            );
+            $merged = array_values(array_unique(array_filter($merged, static fn($v) => $v !== '' && $v !== null)));
+            $a[$k] = array_slice($merged, 0, self::ENTITY_CAP);
+        }
+        return $a;
     }
 
     public static function list(string $tenantId, array $filters = []): array

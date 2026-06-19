@@ -209,13 +209,14 @@ final class Actions
         $alert = $ctx['alert'] ?? [];
         $tid = $alert['tenant_id'] ?? null;
         if (!$tid) return ['error' => 'no_tenant'];
-        $case = \Spectranox\Modules\Cases\Manager::create($tid, [
-            'title'    => $i['title']    ?? ('Auto-case: ' . ($alert['title'] ?? 'alert')),
-            'severity' => $i['severity'] ?? ($alert['severity'] ?? 'MEDIUM'),
-            'description' => $i['description'] ?? ($alert['description'] ?? ''),
-            'alert_ids'   => [$alert['id']],
+        // Incident grouping: attach to the existing open incident case for this
+        // detection/tenant/window instead of creating a duplicate per alert/hit.
+        $case = \Spectranox\Modules\Cases\Manager::openIncidentCase($tid, $alert, [
+            'title'       => $i['title']    ?? null,
+            'severity'    => $i['severity'] ?? null,
+            'description' => $i['description'] ?? null,
         ]);
-        return ['case_id' => $case['id'], 'number' => $case['number']];
+        return ['case_id' => $case['id'], 'number' => $case['number'] ?? null];
     }
 
     public static function a_close_alert(array $i, array $ctx): array

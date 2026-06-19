@@ -222,9 +222,14 @@ final class Engine
             ]);
         }
 
-        // 4) Auto-trigger playbooks for new alerts
+        // 4) Auto-trigger playbooks ONLY for genuinely new alerts. A dedup hit
+        //    (same attacker re-attacking) must not re-fire the auto-case playbook —
+        //    that was the cause of case flooding (one case per event). Incident-level
+        //    grouping of new per-attacker alerts happens in Cases\Manager::openIncidentCase.
         foreach (array_filter($alerts) as $alert) {
-            PlaybookEngine::triggerForAlert($alert);
+            if (!empty($alert['_new'])) {
+                PlaybookEngine::triggerForAlert($alert);
+            }
         }
 
         return array_filter($alerts);

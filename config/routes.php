@@ -83,6 +83,7 @@ $router->group(['prefix' => '/api/v1'], function (Router $r) {
     // Blocklist management (signed-in operators)
     $r->get('/blocklist/list',         'api/v1/blocklist.php?action=list');
     $r->post('/blocklist/block',       'api/v1/blocklist.php?action=block');
+    $r->post('/blocklist/block-all',   'api/v1/blocklist.php?action=block_all');
     $r->post('/blocklist/unblock',     'api/v1/blocklist.php?action=unblock');
 
     // Agent
