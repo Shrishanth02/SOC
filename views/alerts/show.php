@@ -29,10 +29,13 @@ ob_start();
         <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
           <template x-for="(vs, k) in entities" :key="k">
             <div>
-              <div class="text-[10px] uppercase text-slate-500" x-text="k"></div>
+              <div class="text-[10px] uppercase text-slate-500"><span x-text="k"></span><span x-show="k==='ips' && vs.length>1" class="ml-1 text-rose-300" x-text="'(' + vs.length + ' attackers)'"></span></div>
               <div class="space-y-1 mt-1">
-                <template x-for="v in vs">
-                  <a :href="`/hunt?q=` + encodeURIComponent(huntField(k) + ':' + v)" class="block text-cyan-400 hover:text-cyan-300 font-mono text-xs truncate" x-text="v"></a>
+                <template x-for="v in vs" :key="v">
+                  <div class="flex items-center gap-2">
+                    <a :href="`/hunt?q=` + encodeURIComponent(huntField(k) + ':' + v)" class="text-cyan-400 hover:text-cyan-300 font-mono text-xs truncate" x-text="v"></a>
+                    <button x-show="k==='ips'" @click.prevent="blockIp(v)" title="Block this IP (IPv6 → /64)" class="shrink-0 text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 border border-rose-500/20">Block</button>
+                  </div>
                 </template>
               </div>
             </div>
@@ -136,9 +139,9 @@ function alertDetail(id) {
       const c = await r.json();
       if (c.id) window.location = '/cases/' + c.id;
     },
-    async blockIp() {
-      const ip = (this.entities.ips||[])[0]; if (!ip) return alert('No IP on this alert.');
-      if (!confirm('Block ' + ip + ' for this client (24h)?\n\nThe client sensor will return HTTP 403 to this IP.')) return;
+    async blockIp(ip) {
+      ip = ip || (this.entities.ips||[])[0]; if (!ip) return alert('No IP on this alert.');
+      if (!confirm('Block ' + ip + ' for this client (24h)?\n\nThe client sensor will return HTTP 403 to this IP (IPv6 blocked as its /64 network).')) return;
       const r = await fetch('/api/v1/blocklist/block', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({alert_id: id, ip})});
       const j = r.ok ? await r.json().catch(()=>({})) : {};
       if (r.ok && j.ok) alert('Blocked ' + ip + ' (active ~' + Math.round((j.expires_in_minutes||1440)/60) + 'h).'); else alert('Block failed: ' + (j.error || j.reason || r.status));
