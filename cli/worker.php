@@ -59,6 +59,15 @@ try {
     try { $stats['notif_emails'] = \Spectranox\Modules\Notifications\Inbox::flushEmails(50); }
     catch (\Throwable $e) { Logger::warn('notif_email_flush_failed', ['err' => $e->getMessage()]); }
 
+    // ─── Outbound channel delivery (Slack / Teams / webhook) for new HIGH/CRITICAL
+    // notifications via the severity router. Idempotent (notifications.routed_at);
+    // skipped entirely when no delivery channel is enabled (nothing to deliver to). ───
+    try {
+      if ((int)DB::value("SELECT COUNT(*) FROM notification_channels WHERE enabled = 1 AND type IN ('slack','teams','webhook','discord','email')") > 0) {
+        $stats['notif_channels'] = \Spectranox\Modules\Notifications\Router::flushChannels(50);
+      }
+    } catch (\Throwable $e) { Logger::warn('notif_channel_flush_failed', ['err' => $e->getMessage()]); }
+
     // ─── SLA breach escalation notifications (idempotent via the notifications
     // ledger). Notifies once per overdue case via the severity router. Skipped
     // entirely when no delivery channel is enabled (nothing to deliver to). ───

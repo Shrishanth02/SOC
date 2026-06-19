@@ -493,6 +493,7 @@ CREATE TABLE IF NOT EXISTS notifications (
   cnt             INT          NOT NULL DEFAULT 1,
   status          ENUM('unread','acknowledged') NOT NULL DEFAULT 'unread',
   email_sent_at   DATETIME     DEFAULT NULL,
+  routed_at       DATETIME     DEFAULT NULL,
   acknowledged_at DATETIME     DEFAULT NULL,
   acknowledged_by CHAR(26)     DEFAULT NULL,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -233,6 +233,39 @@ final class Router
         return $flushed;
     }
 
+    /**
+     * Deliver NEW HIGH/CRITICAL dashboard notifications to outbound channels
+     * (Slack/Teams/webhook/email-channel) via the severity matrix. Idempotent via
+     * notifications.routed_at. Called by the worker; the worker gates this on the
+     * existence of ≥1 enabled channel, so it is a pure no-op when unconfigured.
+     * Per-channel HTTP delivery already retries 3× with backoff (core\Webhook).
+     */
+    public static function flushChannels(int $limit = 50): int
+    {
+        $limit = max(1, min(200, $limit));
+        $rows = DB::all(
+            "SELECT id, tenant_id, alert_id, severity, title, body FROM notifications
+              WHERE routed_at IS NULL AND severity IN ('HIGH','CRITICAL')
+                AND created_at > (NOW() - INTERVAL 1 DAY)
+              ORDER BY created_at ASC LIMIT $limit"
+        );
+        $routed = 0;
+        foreach ($rows as $n) {
+            // Reconstruct alert context for the router (full row if still present).
+            $alert = !empty($n['alert_id']) ? DB::first("SELECT * FROM alerts WHERE id = :i", ['i' => $n['alert_id']]) : null;
+            if (!$alert) {
+                $alert = ['id' => ($n['alert_id'] ?: $n['id']), 'tenant_id' => $n['tenant_id'],
+                          'severity' => $n['severity'], 'title' => $n['title'], 'description' => $n['body'], 'entities' => '{}'];
+            }
+            try { self::route($alert); }
+            catch (\Throwable $e) { Logger::warn('channel_route_failed', ['id' => $n['id'], 'err' => $e->getMessage()]); }
+            // Mark handled (per-channel retries are internal to Webhook; ledger records outcomes).
+            DB::update('notifications', ['routed_at' => date('Y-m-d H:i:s')], ['id' => $n['id']]);
+            $routed++;
+        }
+        return $routed;
+    }
+
     private static function ledger(string $channelId, string $tenantId, string $subject, string $body, array $meta, string $status, ?string $err): void
     {
         try {
