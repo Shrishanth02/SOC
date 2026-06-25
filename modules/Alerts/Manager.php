@@ -76,7 +76,97 @@ final class Manager
             $existing['hit_count'] = $newCount;
             $existing['entities']  = json_encode($mergedEntities);
             $existing['_new']      = false;
+
+            // Re-notify on dedup hits so the email pipeline picks up the
+            // continued attack. Inbox::record handles its own burst-suppression
+            // and will reset email_sent_at so the worker re-sends.
+            try {
+                \Spectranox\Modules\Notifications\Service::dispatch($existing);
+            } catch (\Throwable $e) {
+                Logger::warn('notify_dispatch_dedup_failed', ['alert' => $existing['id'], 'err' => $e->getMessage()]);
+            }
+
             return $existing;
+        }
+
+        $forensicData = null;
+        if (!empty($data['triggering_event'])) {
+            $ev = $data['triggering_event'];
+            $rawPayload = null;
+            $requestDetails = null;
+            $responseDetails = null;
+            $detectionContext = [
+                'rule_name' => $data['title'] ?? 'Generic Alert',
+                'rule_version' => 1,
+                'detection_logic' => '',
+                'match_reason' => $ev['message'] ?? 'Rule match detected',
+                'correlation_reason' => $data['description'] ?? '',
+            ];
+            
+            if (!empty($data['detection_id'])) {
+                $det = DB::first("SELECT title, version, rule_yaml FROM detections WHERE id = :id", ['id' => $data['detection_id']]);
+                if ($det) {
+                    $detectionContext['rule_name'] = $det['title'];
+                    $detectionContext['rule_version'] = $det['version'] ?? 1;
+                    $detectionContext['detection_logic'] = $det['rule_yaml'];
+                }
+            }
+            
+            $rawEvent = [];
+            if (!empty($ev['raw'])) {
+                $rawEvent = is_string($ev['raw']) ? (json_decode($ev['raw'], true) ?: []) : $ev['raw'];
+            }
+            
+            $method = $ev['http_method'] ?? ($rawEvent['http_method'] ?? null);
+            $url = $ev['http_url'] ?? ($rawEvent['http_url'] ?? null);
+            
+            if ($method || $url) {
+                $requestDetails = [
+                    'method' => $method,
+                    'url' => $url,
+                    'uri' => $url ? parse_url($url, PHP_URL_PATH) : null,
+                    'query_string' => $rawEvent['request']['query'] ?? ($url ? parse_url($url, PHP_URL_QUERY) : null),
+                    'body' => $rawEvent['request']['body'] ?? '',
+                    'cookies' => $rawEvent['request']['cookies'] ?? [],
+                    'headers' => $rawEvent['request']['headers'] ?? [],
+                    'user_agent' => $ev['user_agent'] ?? ($rawEvent['user_agent'] ?? null),
+                    'referer' => $rawEvent['request']['referer'] ?? null,
+                ];
+                
+                $responseDetails = [
+                    'response_code' => $rawEvent['response']['code'] ?? ($ev['http_status'] ?? null),
+                    'response_size' => $rawEvent['response']['length'] ?? 0,
+                    'blocked_allowed' => ($rawEvent['response']['waf_result'] ?? '') === 'blocked' ? 'blocked' : 'allowed',
+                    'waf_result' => $rawEvent['response']['waf_result'] ?? 'allowed',
+                    'success_indicators' => $ev['outcome'] ?? null,
+                ];
+                
+                if (!empty($rawEvent['findings'])) {
+                    $rawPayload = [];
+                    foreach ($rawEvent['findings'] as $ruleId => $find) {
+                        $rawPayload[] = [
+                            'rule_id' => $ruleId,
+                            'category' => $find['category'] ?? 'general',
+                            'matched_where' => $find['where'] ?? 'unknown',
+                            'weight' => $find['weight'] ?? 0,
+                        ];
+                    }
+                }
+            } else {
+                $requestDetails = [
+                    'command_line' => $ev['command_line'] ?? null,
+                    'process_name' => $ev['process_name'] ?? null,
+                    'parent_process' => $ev['parent_process'] ?? null,
+                    'file_path' => $ev['file_path'] ?? null,
+                ];
+            }
+            
+            $forensicData = [
+                'payload' => $rawPayload,
+                'request' => $requestDetails,
+                'response' => $responseDetails,
+                'detection' => $detectionContext,
+            ];
         }
 
         $id = Ulid::generate();
@@ -98,6 +188,7 @@ final class Manager
             'first_seen'      => $now,
             'last_seen'       => $now,
             'hit_count'       => 1,
+            'forensic_data'   => $forensicData ? json_encode($forensicData) : null,
         ];
         DB::insert('alerts', $insert);
         Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
@@ -159,7 +250,21 @@ final class Manager
 
     public static function find(string $tenantId, string $id): ?array
     {
-        return DB::first("SELECT * FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        $alert = DB::first("SELECT * FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        if (!$alert) return null;
+        
+        $eventIds = json_decode((string)($alert['event_ids'] ?? '[]'), true) ?: [];
+        $events = [];
+        if (!empty($eventIds)) {
+            $placeholders = implode(',', array_map(fn($idx) => ':e' . $idx, array_keys($eventIds)));
+            $params = ['t' => $tenantId];
+            foreach ($eventIds as $idx => $eid) {
+                $params['e' . $idx] = $eid;
+            }
+            $events = DB::all("SELECT * FROM events WHERE tenant_id = :t AND id IN ($placeholders) ORDER BY occurred_at DESC", $params);
+        }
+        $alert['events'] = $events;
+        return $alert;
     }
 
     public static function update(string $tenantId, string $id, array $changes): bool

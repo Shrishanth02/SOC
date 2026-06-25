@@ -82,6 +82,19 @@ switch ($action) {
         // super_admin can view any client's alert; others are tenant-scoped.
         if ($isSuper) {
             $alert = DB::first("SELECT a.*, t.name AS client FROM alerts a JOIN tenants t ON t.id=a.tenant_id WHERE a.id = :i", ['i' => (string)$id]);
+            if ($alert) {
+                $eventIds = json_decode((string)($alert['event_ids'] ?? '[]'), true) ?: [];
+                $events = [];
+                if (!empty($eventIds)) {
+                    $placeholders = implode(',', array_map(fn($idx) => ':e' . $idx, array_keys($eventIds)));
+                    $params = ['t' => $alert['tenant_id']];
+                    foreach ($eventIds as $idx => $eid) {
+                        $params['e' . $idx] = $eid;
+                    }
+                    $events = DB::all("SELECT * FROM events WHERE tenant_id = :t AND id IN ($placeholders) ORDER BY occurred_at DESC", $params);
+                }
+                $alert['events'] = $events;
+            }
         } else {
             $alert = AlertManager::find($tid, (string)$id);
         }

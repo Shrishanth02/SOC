@@ -48,6 +48,186 @@ ob_start();
         <pre class="whitespace-pre-wrap text-sm text-slate-200" x-text="aiOut"></pre>
       </div>
 
+      <!-- Tabbed Investigation Panel (Forensics) -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5" x-show="hasForensics">
+        <!-- Tabs Header -->
+        <div class="flex border-b border-slate-800 mb-4 text-xs font-semibold uppercase tracking-wider gap-4">
+          <button @click="activeTab = 'payload'" :class="activeTab === 'payload' ? 'border-b-2 border-cyan-400 text-cyan-400 pb-2' : 'text-slate-400 hover:text-white pb-2'">Payload</button>
+          <button @click="activeTab = 'request'" :class="activeTab === 'request' ? 'border-b-2 border-cyan-400 text-cyan-400 pb-2' : 'text-slate-400 hover:text-white pb-2'">Request</button>
+          <button @click="activeTab = 'response'" :class="activeTab === 'response' ? 'border-b-2 border-cyan-400 text-cyan-400 pb-2' : 'text-slate-400 hover:text-white pb-2'">Response</button>
+          <button @click="activeTab = 'detection'" :class="activeTab === 'detection' ? 'border-b-2 border-cyan-400 text-cyan-400 pb-2' : 'text-slate-400 hover:text-white pb-2'">Detection Context</button>
+        </div>
+
+        <!-- Tab Contents -->
+        <!-- Payload Tab -->
+        <div x-show="activeTab === 'payload'" class="space-y-3">
+          <div class="text-xs uppercase text-slate-500 mb-2">Matched Signatures / Findings</div>
+          <template x-if="forensicData && forensicData.payload && forensicData.payload.length > 0">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="text-[10px] uppercase text-slate-500 border-b border-slate-850">
+                  <tr>
+                    <th class="text-left py-2">Rule ID</th>
+                    <th class="text-left">Category</th>
+                    <th class="text-left">Location</th>
+                    <th class="text-left">Weight</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/50">
+                  <template x-for="p in forensicData.payload">
+                    <tr>
+                      <td class="py-2 font-mono text-cyan-400" x-text="p.rule_id"></td>
+                      <td x-text="p.category"></td>
+                      <td x-text="p.matched_where"></td>
+                      <td class="font-bold text-amber-400" x-text="p.weight"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </template>
+          <template x-if="!forensicData || !forensicData.payload || forensicData.payload.length === 0">
+            <div class="text-xs text-slate-400 italic">No signature payloads detected.</div>
+          </template>
+        </div>
+
+        <!-- Request Tab -->
+        <div x-show="activeTab === 'request'" class="space-y-4">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">HTTP Method &amp; URL</div>
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-cyan-500/20 text-cyan-300" x-text="forensicData?.request?.method || '—'"></span>
+                <span class="font-mono text-xs text-slate-300 select-all" x-text="forensicData?.request?.url || '—'"></span>
+              </div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">User Agent</div>
+              <div class="text-xs text-slate-300 font-mono" x-text="forensicData?.request?.user_agent || '—'"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Referer</div>
+              <div class="text-xs text-slate-300 font-mono" x-text="forensicData?.request?.referer || '—'"></div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">URI Path</div>
+              <div class="text-xs text-slate-300 font-mono" x-text="forensicData?.request?.uri || '—'"></div>
+            </div>
+          </div>
+
+          <div x-show="forensicData?.request?.query_string">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Query String</div>
+            <pre class="bg-slate-950 p-3 rounded font-mono text-xs text-amber-300 overflow-x-auto" x-text="forensicData?.request?.query_string"></pre>
+          </div>
+
+          <div x-show="forensicData?.request?.headers && Object.keys(forensicData.request.headers).length > 0">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Headers</div>
+            <div class="bg-slate-950 p-3 rounded font-mono text-xs overflow-x-auto max-h-60 space-y-1">
+              <template x-for="(val, key) in forensicData?.request?.headers || {}">
+                <div class="flex">
+                  <span class="text-slate-400 select-none mr-2" x-text="key + ':'"></span>
+                  <span class="text-slate-200 select-all" x-text="val"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <div x-show="forensicData?.request?.body">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Request Body</div>
+            <pre class="bg-slate-950 p-3 rounded font-mono text-xs text-slate-300 overflow-x-auto max-h-60" x-text="typeof forensicData?.request?.body === 'object' ? JSON.stringify(forensicData.request.body, null, 2) : forensicData?.request?.body"></pre>
+          </div>
+
+          <div x-show="forensicData?.request?.cookies && Object.keys(forensicData.request.cookies).length > 0">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Cookies</div>
+            <div class="bg-slate-950 p-3 rounded font-mono text-xs overflow-x-auto space-y-1">
+              <template x-for="(val, key) in forensicData?.request?.cookies || {}">
+                <div class="flex">
+                  <span class="text-slate-400 mr-2" x-text="key + '='"></span>
+                  <span class="text-slate-200" x-text="val"></span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Non-HTTP fallback if command execution (LOLBIN etc.) -->
+          <div x-show="forensicData?.request?.command_line || forensicData?.request?.process_name">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Process / Command Execution</div>
+            <div class="bg-slate-950 p-3 rounded space-y-2">
+              <div>
+                <span class="text-[10px] uppercase text-slate-500 mr-2">Process Name:</span>
+                <span class="font-mono text-xs text-white" x-text="forensicData?.request?.process_name"></span>
+              </div>
+              <div x-show="forensicData?.request?.parent_process">
+                <span class="text-[10px] uppercase text-slate-500 mr-2">Parent Process:</span>
+                <span class="font-mono text-xs text-slate-300" x-text="forensicData?.request?.parent_process"></span>
+              </div>
+              <div x-show="forensicData?.request?.command_line">
+                <div class="text-[10px] uppercase text-slate-500 mb-1">Command Line:</div>
+                <pre class="bg-black/40 p-2 rounded font-mono text-xs text-amber-300" x-text="forensicData?.request?.command_line"></pre>
+              </div>
+              <div x-show="forensicData?.request?.file_path">
+                <span class="text-[10px] uppercase text-slate-500 mr-2">File Path:</span>
+                <span class="font-mono text-xs text-slate-300" x-text="forensicData?.request?.file_path"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Response Tab -->
+        <div x-show="activeTab === 'response'" class="space-y-4">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Status Code</div>
+              <span :class="forensicData?.response?.response_code >= 400 ? 'text-rose-400 bg-rose-500/10 border border-rose-500/20' : 'text-emerald-400 bg-emerald-500/10 border border-emerald-500/20'" class="px-2.5 py-1 rounded font-mono font-bold text-sm" x-text="forensicData?.response?.response_code || '—'"></span>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Response Size</div>
+              <div class="text-sm font-bold text-white font-mono" x-text="forensicData?.response?.response_size ? (forensicData.response.response_size + ' B') : '0 B'"></div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">WAF / Sensor Verdict</div>
+              <span :class="forensicData?.response?.blocked_allowed === 'blocked' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'" class="px-2 py-0.5 rounded text-[10px] font-bold uppercase" x-text="forensicData?.response?.blocked_allowed || 'allowed'"></span>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Outcome Indicator</div>
+              <div class="text-xs text-slate-300" x-text="forensicData?.response?.success_indicators || '—'"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detection Context Tab -->
+        <div x-show="activeTab === 'detection'" class="space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold">Rule Name</div>
+              <div class="text-xs font-semibold text-white mt-0.5" x-text="forensicData?.detection?.rule_name || alert.title"></div>
+            </div>
+            <div>
+              <div class="text-[10px] uppercase text-slate-500 font-bold">Rule Version</div>
+              <div class="text-xs text-slate-300 font-mono mt-0.5" x-text="'v' + (forensicData?.detection?.rule_version || '1')"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="text-[10px] uppercase text-slate-500 font-bold">Match Reason / Signal</div>
+            <div class="text-xs text-slate-300 mt-0.5" x-text="forensicData?.detection?.match_reason || '—'"></div>
+          </div>
+
+          <div x-show="forensicData?.detection?.correlation_reason">
+            <div class="text-[10px] uppercase text-slate-500 font-bold">Correlation / Description</div>
+            <div class="text-xs text-slate-300 mt-0.5" x-text="forensicData?.detection?.correlation_reason"></div>
+          </div>
+
+          <div x-show="forensicData?.detection?.detection_logic">
+            <div class="text-[10px] uppercase text-slate-500 font-bold mb-1">Detection Logic (Sigma Rule YAML)</div>
+            <pre class="bg-slate-950 p-3 rounded font-mono text-xs text-emerald-300 overflow-x-auto max-h-96" x-text="forensicData?.detection?.detection_logic"></pre>
+          </div>
+        </div>
+      </div>
+
       <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
         <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">Linked events</div>
         <div class="overflow-x-auto">
@@ -106,19 +286,24 @@ ob_start();
 <script>
 function alertDetail(id) {
   return {
-    id, alert: {}, events: [], entities: {}, aiOut: '',
+    id, alert: {}, events: [], entities: {}, aiOut: '', activeTab: 'payload', forensicData: null, hasForensics: false,
     async load() {
       const r = await fetch('/api/v1/alerts/' + id, {credentials:'same-origin'});
       this.alert = await r.json();
       try { this.entities = typeof this.alert.entities === 'string' ? JSON.parse(this.alert.entities) : (this.alert.entities||{}); } catch { this.entities = {}; }
-      const ids = (() => { try { return JSON.parse(this.alert.event_ids || '[]'); } catch { return []; }})();
-      if (ids.length) {
-        const q = ids.map(i => 'id:'+i).join(' OR ');
-        // simple fetch: pull from hunt
-        const hr = await fetch('/api/v1/hunt?q=' + encodeURIComponent(''), {credentials:'same-origin'});
-        const j = await hr.json();
-        this.events = (j.data||[]).filter(e => ids.includes(e.id)).slice(0,50);
+      try {
+        this.forensicData = typeof this.alert.forensic_data === 'string' ? JSON.parse(this.alert.forensic_data) : (this.alert.forensic_data||null);
+        this.hasForensics = !!(this.forensicData && (
+          (this.forensicData.payload && this.forensicData.payload.length > 0) ||
+          this.forensicData.request ||
+          this.forensicData.response ||
+          this.forensicData.detection
+        ));
+      } catch {
+        this.forensicData = null;
+        this.hasForensics = false;
       }
+      this.events = this.alert.events || [];
     },
     async aiSummarize() {
       this.aiOut = 'Thinking…';

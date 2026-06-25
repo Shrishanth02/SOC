@@ -88,6 +88,8 @@ if (in_array($ext, $SPECTRA['static_extensions'], true)) return;
 foreach ($SPECTRA['disable_paths'] as $p) { if ($p && str_starts_with($reqPath, $p)) return; }
 
 @mkdir($SPECTRA['state_dir'], 0700, true);
+ob_start();
+
 
 // ════════════════════════════════════════════════════════════════════════════
 //  RULE LIBRARY  —  rule_id => [regex, weight, mitre_technique, category]
@@ -665,15 +667,34 @@ function spectra_queue(string $file, array $event, int $maxBytes): bool {
     return (bool)@file_put_contents($file, json_encode($event) . "\n", FILE_APPEND | LOCK_EX);
 }
 
-spectra_post(
-    $SPECTRA['soc_url'],
-    $SPECTRA['api_key'],
-    $ev,
-    $SPECTRA['timeout'],
-    $SPECTRA['queue_file'],
-    $SPECTRA['queue_max_bytes'],
-    $SPECTRA['debug']
-);
+$ev['request']['headers'] = $headers;
+$ev['request']['cookies'] = $_COOKIE;
+$ev['request']['body'] = $body;
+
+register_shutdown_function(function() use ($SPECTRA, $ev, $score, $sev) {
+    $status = http_response_code();
+    $blocked = ($SPECTRA['mode'] === 'block' && $score >= $SPECTRA['block_threshold']);
+    $length = ob_get_length() ?: 0;
+    
+    $ev['http_status'] = $status;
+    $ev['response'] = [
+        'code' => $status,
+        'length' => $length,
+        'blocked' => $blocked,
+        'waf_result' => $blocked ? 'blocked' : 'allowed',
+    ];
+    
+    spectra_post(
+        $SPECTRA['soc_url'],
+        $SPECTRA['api_key'],
+        $ev,
+        $SPECTRA['timeout'],
+        $SPECTRA['queue_file'],
+        $SPECTRA['queue_max_bytes'],
+        $SPECTRA['debug']
+    );
+});
+
 
 // ════════════════════════════════════════════════════════════════════════════
 //  BLOCK  —  optional WAF mode
