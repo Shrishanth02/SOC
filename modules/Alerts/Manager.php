@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Spectranox\Modules\Alerts;
 
-use Spectranox\Core\{DB, Ulid, Audit, Logger};
+use Spectranox\Core\{DB, Ulid, Audit, Logger, Crypto};
 
 /**
  * Alert lifecycle.
@@ -178,7 +178,7 @@ final class Manager
             'title'           => substr($data['title'], 0, 255),
             'description'     => $data['description'] ?? null,
             'severity'        => $data['severity'] ?? 'MEDIUM',
-            'status'          => 'open',
+            'status'          => 'new',
             'risk_score'      => $data['risk_score'] ?? 0,
             'confidence'      => $data['confidence'] ?? 50,
             'entities'        => json_encode($data['entities'] ?? []),
@@ -192,6 +192,7 @@ final class Manager
         ];
         DB::insert('alerts', $insert);
         Audit::log('alert.created', 'alert', $id, 'success', ['title' => $insert['title'], 'severity' => $insert['severity']]);
+        self::logStatusTransition($tenantId, $id, '', 'new', null, 'Alert created');
         $insert['id']   = $id;
         $insert['_new'] = true;   // signals callers (Detection\Engine) to fire alert playbooks once
 
@@ -272,12 +273,22 @@ final class Manager
         $allowed = ['status', 'assignee_id', 'notes', 'severity', 'risk_score'];
         $clean = array_intersect_key($changes, array_flip($allowed));
 
+        // Get the current status from database
+        $current = DB::first("SELECT status FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        $oldStatus = $current ? $current['status'] : 'new';
+
         // Guard the enum columns so an out-of-enum value can never silently
         // truncate / abort the write (MySQL error 1265). Legacy clients that
-        // posted status='ack' are mapped to the equivalent 'triaged' state.
+        // posted status='ack' are mapped to the equivalent 'acknowledged' state.
         if (array_key_exists('status', $clean)) {
-            $valid   = ['open', 'triaged', 'in_progress', 'suppressed', 'closed', 'false_positive'];
-            $aliases = ['ack' => 'triaged', 'acknowledged' => 'triaged'];
+            $valid   = ['new', 'acknowledged', 'investigating', 'escalated', 'suppressed', 'resolved', 'closed', 'false_positive'];
+            $aliases = [
+                'open' => 'new',
+                'triaged' => 'acknowledged',
+                'in_progress' => 'investigating',
+                'ack' => 'acknowledged',
+                'acknowledged' => 'acknowledged'
+            ];
             $s = (string)$clean['status'];
             $s = $aliases[$s] ?? $s;
             if (in_array($s, $valid, true)) $clean['status'] = $s;
@@ -290,49 +301,148 @@ final class Manager
 
         if (!$clean) return false;
         $n = DB::update('alerts', $clean, ['id' => $id, 'tenant_id' => $tenantId]);
-        if ($n) Audit::log('alert.updated', 'alert', $id, 'success', $clean);
+        if ($n) {
+            Audit::log('alert.updated', 'alert', $id, 'success', $clean);
+            if (isset($clean['status']) && $clean['status'] !== $oldStatus) {
+                $reason = $changes['reason'] ?? 'Status updated via API';
+                self::logStatusTransition($tenantId, $id, $oldStatus, $clean['status'], null, $reason);
+            }
+        }
         return $n > 0;
     }
 
     /**
-     * Acknowledge an alert: stamp acknowledged_at/by and transition open→triaged
-     * (a valid status that the dashboard counts as "active"). Idempotent — only
-     * the first ack writes. Stops the SLA escalation clock.
+     * Acknowledge an alert: stamp acknowledged_at/by and transition status to acknowledged.
+     * Idempotent — only the first ack writes. Stops the SLA escalation clock.
      */
     public static function acknowledge(string $tenantId, string $id, ?string $userId): bool
     {
+        $current = DB::first("SELECT status, acknowledged_at FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        if (!$current || $current['acknowledged_at'] !== null) return false;
+        
+        $oldStatus = $current['status'];
+        $newStatus = ($oldStatus === 'new' || $oldStatus === 'open') ? 'acknowledged' : $oldStatus;
+
         $stmt = DB::run(
             "UPDATE alerts
                 SET acknowledged_at = NOW(3),
                     acknowledged_by = :u,
-                    status = IF(status = 'open', 'triaged', status),
+                    status = :newStatus,
                     updated_at = NOW()
               WHERE id = :i AND tenant_id = :t AND acknowledged_at IS NULL",
-            ['u' => $userId, 'i' => $id, 't' => $tenantId]
+            ['u' => $userId, 'i' => $id, 't' => $tenantId, 'newStatus' => $newStatus]
         );
         $n = $stmt->rowCount();
-        if ($n > 0) Audit::log('alert.acknowledged', 'alert', $id, 'success', ['by' => $userId]);
+        if ($n > 0) {
+            Audit::log('alert.acknowledged', 'alert', $id, 'success', ['by' => $userId]);
+            if ($newStatus !== $oldStatus) {
+                self::logStatusTransition($tenantId, $id, $oldStatus, $newStatus, $userId, 'Alert acknowledged');
+            }
+        }
         return $n > 0;
     }
 
     public static function close(string $tenantId, string $id, string $reason, ?string $userId): bool
     {
+        $current = DB::first("SELECT status FROM alerts WHERE id = :i AND tenant_id = :t", ['i' => $id, 't' => $tenantId]);
+        $oldStatus = $current ? $current['status'] : 'new';
+
         $n = DB::update('alerts', [
             'status'        => 'closed',
             'closed_at'     => date('Y-m-d H:i:s'),
             'closed_by'     => $userId,
             'closed_reason' => substr($reason, 0, 255),
         ], ['id' => $id, 'tenant_id' => $tenantId]);
-        if ($n) Audit::log('alert.closed', 'alert', $id, 'success', ['reason' => $reason]);
+        if ($n) {
+            Audit::log('alert.closed', 'alert', $id, 'success', ['reason' => $reason]);
+            if ($oldStatus !== 'closed') {
+                self::logStatusTransition($tenantId, $id, $oldStatus, 'closed', $userId, 'Alert closed: ' . $reason);
+            }
+        }
         return $n > 0;
+    }
+
+    public static function history(string $tenantId, string $id): array
+    {
+        return DB::all(
+            "SELECT h.*, u.email as changed_by_email, u.display_name as changed_by_name
+             FROM alert_status_history h
+             LEFT JOIN users u ON u.id = h.changed_by
+             WHERE h.alert_id = :aid AND h.tenant_id = :tid
+             ORDER BY h.changed_at ASC, h.id ASC",
+            ['aid' => $id, 'tid' => $tenantId]
+        );
+    }
+
+    public static function verifyHistoryChain(string $tenantId, string $alertId): array
+    {
+        $rows = DB::all(
+            "SELECT * FROM alert_status_history WHERE alert_id = :aid AND tenant_id = :tid ORDER BY changed_at ASC, id ASC",
+            ['aid' => $alertId, 'tid' => $tenantId]
+        );
+        $prev = '';
+        $broken = [];
+        foreach ($rows as $r) {
+            $rec = [
+                'id' => $r['id'],
+                'alert_id' => $r['alert_id'],
+                'tenant_id' => $r['tenant_id'],
+                'old_status' => $r['old_status'],
+                'new_status' => $r['new_status'],
+                'changed_by' => $r['changed_by'],
+                'reason' => $r['reason'],
+            ];
+            $payload = json_encode($rec, JSON_UNESCAPED_SLASHES);
+            $expected = Crypto::hmac($prev . $payload);
+            if (!hash_equals($expected, (string)$r['signature'])) {
+                $broken[] = $r['id'];
+            }
+            $prev = $r['signature'];
+        }
+        return ['verified' => count($rows) - count($broken), 'broken' => $broken];
+    }
+
+    private static function logStatusTransition(
+        string $tenantId,
+        string $alertId,
+        string $oldStatus,
+        string $newStatus,
+        ?string $changedBy = null,
+        ?string $reason = null
+    ): void {
+        if ($changedBy === null && class_exists('Spectranox\Core\Auth')) {
+            $changedBy = \Spectranox\Core\Auth::user()['id'] ?? (\Spectranox\Core\Auth::apiKey()['id'] ?? null);
+        }
+
+        $prevSig = DB::value(
+            "SELECT signature FROM alert_status_history WHERE alert_id = :aid AND tenant_id = :tid ORDER BY changed_at DESC, id DESC LIMIT 1",
+            ['aid' => $alertId, 'tid' => $tenantId]
+        ) ?? '';
+
+        $id = Ulid::generate();
+        $record = [
+            'id' => $id,
+            'alert_id' => $alertId,
+            'tenant_id' => $tenantId,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'changed_by' => $changedBy,
+            'reason' => $reason,
+        ];
+
+        $payload = json_encode($record, JSON_UNESCAPED_SLASHES);
+        $signature = Crypto::hmac($prevSig . $payload);
+        $record['signature'] = $signature;
+
+        DB::insert('alert_status_history', $record);
     }
 
     public static function counts(string $tenantId): array
     {
         $row = DB::first(
             "SELECT
-               SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS open,
-               SUM(CASE WHEN status IN ('triaged','in_progress') THEN 1 ELSE 0 END) AS active,
+               SUM(CASE WHEN status IN ('open', 'new') THEN 1 ELSE 0 END) AS open,
+               SUM(CASE WHEN status IN ('triaged', 'in_progress', 'acknowledged', 'investigating', 'escalated') THEN 1 ELSE 0 END) AS active,
                SUM(CASE WHEN severity='CRITICAL' AND status NOT IN ('closed','false_positive') THEN 1 ELSE 0 END) AS critical,
                SUM(CASE WHEN severity='HIGH' AND status NOT IN ('closed','false_positive') THEN 1 ELSE 0 END) AS high,
                SUM(CASE WHEN created_at >= (NOW() - INTERVAL 24 HOUR) THEN 1 ELSE 0 END) AS last_24h

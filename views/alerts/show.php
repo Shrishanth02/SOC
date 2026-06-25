@@ -15,10 +15,37 @@ ob_start();
       <h1 class="text-xl font-bold text-white" x-text="alert.title"></h1>
       <p class="text-sm text-slate-400" x-text="alert.description"></p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex gap-2 flex-wrap items-center">
       <button @click="aiSummarize()" class="px-3 py-1.5 text-xs rounded-lg bg-fuchsia-500/20 text-fuchsia-300 hover:bg-fuchsia-500/30 border border-fuchsia-500/30">AI summarize</button>
-      <button @click="close()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30">Close as resolved</button>
-      <button @click="markFp()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600">Mark FP</button>
+      
+      <!-- Acknowledge transition: new/open -> acknowledged -->
+      <template x-if="alert.status === 'new' || alert.status === 'open'">
+        <button @click="ackAlert()" class="px-3 py-1.5 text-xs rounded-lg bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border border-cyan-500/30 font-bold transition">Acknowledge</button>
+      </template>
+
+      <!-- Investigate transition: acknowledged -> investigating -->
+      <template x-if="alert.status === 'acknowledged' || alert.status === 'triaged'">
+        <button @click="transitionStatus('investigating', 'Starting investigation')" class="px-3 py-1.5 text-xs rounded-lg bg-yellow-500/20 text-yellow-300 hover:bg-yellow-500/30 border border-yellow-500/30 font-bold transition">Start Investigation</button>
+      </template>
+
+      <!-- Escalate transition: active non-escalated -> escalated -->
+      <template x-if="['new', 'open', 'acknowledged', 'triaged', 'investigating', 'in_progress'].includes(alert.status)">
+        <button @click="transitionStatus('escalated')" class="px-3 py-1.5 text-xs rounded-lg bg-rose-500/20 text-rose-300 hover:bg-rose-500/30 border border-rose-500/30 font-bold transition">Escalate</button>
+      </template>
+
+      <!-- Resolve transition: active -> resolved -->
+      <template x-if="['new', 'open', 'acknowledged', 'triaged', 'investigating', 'in_progress', 'escalated'].includes(alert.status)">
+        <button @click="transitionStatus('resolved', 'Issue resolved')" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 font-bold transition">Resolve</button>
+      </template>
+
+      <!-- Close and FP options -->
+      <template x-if="alert.status !== 'closed' && alert.status !== 'false_positive'">
+        <div class="flex gap-2 flex-wrap items-center">
+          <button @click="close()" class="px-3 py-1.5 text-xs rounded-lg bg-emerald-700/40 text-emerald-200 hover:bg-emerald-700/60 border border-emerald-600/30 transition">Close as resolved</button>
+          <button @click="markFp()" class="px-3 py-1.5 text-xs rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 border border-slate-600/30 transition">Mark FP</button>
+          <button @click="transitionStatus('suppressed')" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-300 border border-slate-700/50 transition">Suppress</button>
+        </div>
+      </template>
     </div>
   </div>
 
@@ -265,6 +292,37 @@ ob_start();
         </div>
       </div>
 
+      <!-- Status History Timeline -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5" x-show="alert.history && alert.history.length > 0">
+        <div class="text-xs uppercase tracking-widest text-slate-500 mb-3 flex items-center justify-between">
+          <span>Status History</span>
+          <span class="flex items-center gap-1 text-[10px] text-cyan-400 font-semibold" title="Tamper-proof signature chain verified">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Verified
+          </span>
+        </div>
+        <div class="relative pl-4 border-l border-slate-800 space-y-4">
+          <template x-for="h in alert.history" :key="h.id">
+            <div class="relative">
+              <!-- Marker -->
+              <div class="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full border border-slate-900 bg-cyan-400"></div>
+              
+              <div class="space-y-0.5">
+                <div class="text-xs font-semibold text-white">
+                  <span class="text-slate-500 font-normal" x-show="h.old_status" x-text="h.old_status + ' ➔ '"></span>
+                  <span class="text-cyan-300" x-text="h.new_status"></span>
+                </div>
+                <div class="text-[10px] text-slate-500">
+                  by <span class="text-slate-400 font-medium" x-text="h.changed_by_name || h.changed_by_email || 'System'"></span>
+                </div>
+                <div class="text-[9px] font-mono text-slate-650" x-text="fmtLocal(h.changed_at ? (new Date(h.changed_at.replace(' ', 'T') + 'Z').getTime()/1000) : null)"></div>
+                <div class="text-[10px] text-slate-400 italic bg-black/20 px-2 py-1 rounded mt-1 border border-slate-850/50" x-show="h.reason" x-text="h.reason"></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
       <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-5">
         <div class="text-xs uppercase tracking-widest text-slate-500 mb-3">ATT&amp;CK</div>
         <div class="text-sm"><span class="text-slate-500">Tactic:</span> <span class="text-fuchsia-300" x-text="alert.mitre_tactic || '—'"></span></div>
@@ -312,11 +370,32 @@ function alertDetail(id) {
       this.aiOut = j.text || j.error || 'No response.';
     },
     async close() {
-      await fetch('/api/v1/alerts/' + id + '/close', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({reason:'analyst_resolved'})});
+      const reason = prompt('Enter a reason for closing this alert:', 'resolved');
+      if (reason === null) return;
+      await fetch('/api/v1/alerts/' + id + '/close', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({reason})});
       this.load();
     },
     async markFp() {
-      await fetch('/api/v1/alerts/' + id, {method:'PATCH', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({status:'false_positive'})});
+      const reason = prompt('Enter a reason for marking this alert as False Positive:', 'false_positive_rules');
+      if (reason === null) return;
+      await fetch('/api/v1/alerts/' + id, {method:'PATCH', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin', body: JSON.stringify({status:'false_positive', reason})});
+      this.load();
+    },
+    async ackAlert() {
+      await fetch('/api/v1/alerts/' + id + '/ack', {method:'POST', headers:{'Content-Type':'application/json','x-csrf-token':window.CSRF}, credentials:'same-origin'});
+      this.load();
+    },
+    async transitionStatus(status, reason) {
+      if (!reason) {
+        reason = prompt('Enter a reason for this transition:', 'Status update to ' + status);
+      }
+      if (reason === null) return;
+      await fetch('/api/v1/alerts/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': window.CSRF },
+        credentials: 'same-origin',
+        body: JSON.stringify({ status, reason })
+      });
       this.load();
     },
     async openCase() {

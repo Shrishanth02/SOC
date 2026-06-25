@@ -94,9 +94,13 @@ switch ($action) {
                     $events = DB::all("SELECT * FROM events WHERE tenant_id = :t AND id IN ($placeholders) ORDER BY occurred_at DESC", $params);
                 }
                 $alert['events'] = $events;
+                $alert['history'] = AlertManager::history($alert['tenant_id'], (string)$id);
             }
         } else {
             $alert = AlertManager::find($tid, (string)$id);
+            if ($alert) {
+                $alert['history'] = AlertManager::history($tid, (string)$id);
+            }
         }
         if (!$alert) { http_response_code(404); echo json_encode(['error' => 'not_found']); return; }
         // Attach the triggering event's timing (occurred vs received + epochs) for
